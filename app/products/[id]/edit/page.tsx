@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { Product } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
@@ -10,6 +11,22 @@ import { PRODUCT_COLS } from "@/lib/cols";
 import { withProductCosts } from "@/lib/ownerCosts";
 
 function EditProductPageContent({ params }: { params: { id: string } }) {
+  const router = useRouter();
+  const category = useSearchParams().get("category");
+  const returnHref = category ? `/products?category=${encodeURIComponent(category)}` : "/products";
+  function returnToProducts() {
+    try {
+      const key = "pos:products:edit-origin";
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      if (category && saved?.category === category && saved?.productId === params.id && history.length > 1) {
+        sessionStorage.removeItem(key);
+        router.back();
+        return;
+      }
+    } catch { /* Use the internal fallback. */ }
+    router.replace(returnHref, { scroll: false });
+  }
+
   const [product, setProduct] = useState<Product | null>(null);
   const [notFound, setNotFound] = useState(false);
 
@@ -30,9 +47,10 @@ function EditProductPageContent({ params }: { params: { id: string } }) {
 
   return (
     <div>
-      <PageHeader showBack title="تعديل المنتج" />
+      <PageHeader showBack onBack={returnToProducts} title="تعديل المنتج" />
+      {!notFound && !product && <p role="status" className="p-6 text-center text-sm text-gray-500">جارِ تحميل المنتج…</p>}
       {notFound && <p className="p-6 text-center text-sm text-gray-400 dark:text-gray-500">المنتج غير موجود</p>}
-      {product && <ProductForm initial={product} />}
+      {product && <ProductForm initial={product} onSaved={returnToProducts} />}
     </div>
   );
 }
@@ -40,7 +58,7 @@ function EditProductPageContent({ params }: { params: { id: string } }) {
 export default function EditProductPage({ params }: { params: { id: string } }) {
   return (
     <OwnerGate>
-      <EditProductPageContent params={params} />
+      <Suspense fallback={<PageHeader title="تعديل المنتج" />}><EditProductPageContent params={params} /></Suspense>
     </OwnerGate>
   );
 }

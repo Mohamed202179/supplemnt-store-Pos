@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { PRODUCT_COLS } from "@/lib/cols";
 import { withProductCosts } from "@/lib/ownerCosts";
@@ -15,9 +16,9 @@ import CategoryTile from "@/components/CategoryTile";
 
 const NO_CATEGORY = "__none__";
 
-// NEW: Unique history-state keys for the category view.
-const CATEGORY_HISTORY_FLAG = "__productsCategoryView";
-const CATEGORY_HISTORY_ID = "__productsCategoryId";
+const categoryHref = (id: string) => `/products?category=${encodeURIComponent(id)}`;
+const returnKey = (id: string) => `pos:products:return:${id}`;
+type ListState = { scroll: number; search: string; lowStockOnly: boolean; expanded: string[] };
 
 function ProductsPageContent() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -28,109 +29,63 @@ function ProductsPageContent() {
   const [loading, setLoading] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
-  // null = show the category grid; otherwise show the selected category.
-  const [viewCategoryId, setViewCategoryId] = useState<string | null>(null);
-
-  // Scroll position of the category grid, saved right before a category opens
-  // so it can be restored when the user returns to the grid.
+  const router = useRouter();
+  const params = useSearchParams();
+  // Category selection belongs to the URL so Back and reload both restore it.
+  const viewCategoryId = params.get("category");
+  const [pendingScroll, setPendingScroll] = useState<number | null>(null);
   const gridScrollYRef = useRef(0);
-  // Previous value of viewCategoryId, so the scroll effect only reacts to a
-  // real grid <-> category view change (not to search/filter/data changes).
-  const prevViewCategoryIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { void load(); }, []);
 
-  // Scroll handling for view switches. useLayoutEffect runs after React has
-  // updated the DOM but before the browser paints, so there is no visible jump.
   useLayoutEffect(() => {
-    if (prevViewCategoryIdRef.current === viewCategoryId) return;
-    prevViewCategoryIdRef.current = viewCategoryId;
-
-    if (viewCategoryId !== null) {
-      // Category list: always start from the top.
-      window.scrollTo(0, 0);
-    } else {
-      // Back on the category grid: restore the saved position.
-      window.scrollTo(0, gridScrollYRef.current);
-
-      // The grid history entry was switched to manual restoration in
-      // openCategory(); give it back to the browser now that we've restored.
-      if ("scrollRestoration" in window.history) {
-        window.history.scrollRestoration = "auto";
-      }
+    let saved: Partial<ListState> | null = null;
+    if (viewCategoryId) {
+      try {
+        const key = returnKey(viewCategoryId);
+        const raw = sessionStorage.getItem(key);
+        if (raw) saved = JSON.parse(raw);
+      } catch { /* Browser storage can be disabled. The URL still restores the category. */ }
     }
+    setSearch(typeof saved?.search === "string" ? saved.search : "");
+    setLowStockOnly(saved?.lowStockOnly === true);
+    setExpandedGroups(new Set(Array.isArray(saved?.expanded) ? saved.expanded : []));
+    setPendingScroll(viewCategoryId ? (Number.isFinite(saved?.scroll) ? Math.max(0, saved!.scroll!) : 0) : gridScrollYRef.current);
   }, [viewCategoryId]);
 
-  // NEW: Keep the category screen synchronized with browser Back/Forward.
-  useEffect(() => {
-    function handlePopState(event: PopStateEvent) {
-      const state = event.state;
+  useLayoutEffect(() => {
+    if (loading || pendingScroll === null) return;
+    window.scrollTo({ top: pendingScroll, behavior: "instant" });
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        window.scrollTo({ top: pendingScroll, behavior: "instant" });
+        if (viewCategoryId) {
+          try {
+            sessionStorage.removeItem(returnKey(viewCategoryId));
+            sessionStorage.removeItem("pos:products:edit-origin");
+          } catch { /* Optional state. */ }
+        }
+        setPendingScroll(null);
+      });
+    });
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+  }, [loading, pendingScroll, viewCategoryId]);
 
-      if (
-        state &&
-        state[CATEGORY_HISTORY_FLAG] === true &&
-        typeof state[CATEGORY_HISTORY_ID] === "string"
-      ) {
-        setViewCategoryId(state[CATEGORY_HISTORY_ID]);
-      } else {
-        setViewCategoryId(null);
-      }
-
-      setSearch("");
-    }
-
-    window.addEventListener("popstate", handlePopState);
-
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-    };
-  }, []);
-
-  // NEW: Open a category and add a same-URL browser history entry.
-  function openCategory(categoryId: string) {
-    const currentState = window.history.state;
-    const baseState =
-      currentState && typeof currentState === "object"
-        ? currentState
-        : {};
-
-    // Remember where the grid was scrolled to, and stop the browser from
-    // applying its own scroll restoration to this entry (Safari/iOS PWA would
-    // otherwise override ours). New entries inherit this mode from the current one.
+  function openCategory(id: string) {
     gridScrollYRef.current = window.scrollY;
-    if ("scrollRestoration" in window.history) {
-      window.history.scrollRestoration = "manual";
-    }
-
-    window.history.pushState(
-      {
-        ...baseState,
-        [CATEGORY_HISTORY_FLAG]: true,
-        [CATEGORY_HISTORY_ID]: categoryId,
-      },
-      "",
-      window.location.href
-    );
-
-    setSearch("");
-    setViewCategoryId(categoryId);
+    router.push(categoryHref(id), { scroll: false });
   }
 
-  // NEW: Return to the category grid by removing the category history entry.
-  function backToCategories() {
-    setSearch("");
+  function saveListPosition(id: string, productId: string) {
+    try {
+      sessionStorage.setItem(returnKey(id), JSON.stringify({ scroll: window.scrollY, search, lowStockOnly, expanded: Array.from(expandedGroups) }));
+      sessionStorage.setItem("pos:products:edit-origin", JSON.stringify({ productId, category: id }));
+    } catch { /* URL still preserves the return target. */ }
+  }
 
-    if (
-      window.history.state &&
-      window.history.state[CATEGORY_HISTORY_FLAG] === true
-    ) {
-      window.history.back();
-      return;
-    }
-
-    setViewCategoryId(null);
+  function editHref(productId: string) {
+    return `/products/${productId}/edit${viewCategoryId ? `?category=${encodeURIComponent(viewCategoryId)}` : ""}`;
   }
 
   async function load() {
@@ -239,6 +194,7 @@ function ProductsPageContent() {
     <div>
       <PageHeader
         showBack
+        onBack={viewCategoryId ? () => router.back() : undefined}
         title={viewCategoryId === null ? "المنتجات" : currentCategoryName}
         action={
           <Link
@@ -311,7 +267,7 @@ function ProductsPageContent() {
           // ---------- Products inside the selected category ----------
           <>
             <button
-              onClick={backToCategories}
+              onClick={() => router.replace("/products", { scroll: false })}
               className="flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-300"
             >
               <ChevronLeft className="h-4 w-4 rotate-180" />
@@ -439,7 +395,8 @@ function ProductsPageContent() {
 
                               <div className="mt-2 flex gap-2">
                                 <Link
-                                  href={`/products/${p.id}/edit`}
+                                  href={editHref(p.id)}
+                        onClick={() => viewCategoryId && saveListPosition(viewCategoryId, p.id)}
                                   className="flex-1 rounded-lg bg-white dark:bg-gray-900 py-2 text-center text-xs font-semibold text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
                                 >
                                   تعديل
@@ -514,7 +471,8 @@ function ProductsPageContent() {
 
                     <div className="mt-2 flex gap-2">
                       <Link
-                        href={`/products/${p.id}/edit`}
+                        href={editHref(p.id)}
+                        onClick={() => viewCategoryId && saveListPosition(viewCategoryId, p.id)}
                         className="flex-1 rounded-lg bg-gray-100 dark:bg-gray-800 py-2 text-center text-xs font-semibold text-gray-700 dark:text-gray-300"
                       >
                         تعديل
@@ -541,7 +499,7 @@ function ProductsPageContent() {
 export default function ProductsPage() {
   return (
     <OwnerGate>
-      <ProductsPageContent />
+      <Suspense fallback={<PageHeader title="المنتجات" />}><ProductsPageContent /></Suspense>
     </OwnerGate>
   );
 }

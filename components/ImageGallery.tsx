@@ -26,6 +26,7 @@ export default function ImageGallery({
   saveFirstText,
   missingTableText,
   max = 12,
+  firstIsMain = false,
 }: {
   /** null = الحاجة لسه ما اتحفظتش، فمفيش صور تتحفظ عليها */
   id: string | null;
@@ -37,6 +38,7 @@ export default function ImageGallery({
   saveFirstText: string;
   missingTableText: string;
   max?: number;
+  firstIsMain?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -48,7 +50,7 @@ export default function ImageGallery({
     setBusy(true);
     setErr("");
     try {
-      await onChange(next);
+      await onChange(firstIsMain ? next.map((img, i) => ({ ...img, is_main: i === 0 })) : next);
       setDraft("");
     } catch (e) {
       setErr((e as { message?: string } | null)?.message || "تعذّر حفظ الصور، حاول مرة أخرى");
@@ -92,7 +94,7 @@ export default function ImageGallery({
         ...urls.map((image_url) => ({ image_url, position: 0, is_main: false })),
       ];
       if (!next.some((x) => x.is_main)) next[0].is_main = true;
-      await onChange(next);
+      await onChange(firstIsMain ? next.map((img, i) => ({ ...img, is_main: i === 0 })) : next);
 
       if (files.length > room) setErr(`رفعت أول ${room} صور بس (الحد ${max}).`);
     } catch (e) {
@@ -130,7 +132,11 @@ export default function ImageGallery({
   }
 
   function makeMain(index: number) {
-    void run(list.map((img, i) => ({ ...img, is_main: i === index })));
+    if (firstIsMain) {
+      void run([list[index], ...list.filter((_, i) => i !== index)]);
+    } else {
+      void run(list.map((img, i) => ({ ...img, is_main: i === index })));
+    }
   }
 
   function remove(index: number) {
@@ -209,7 +215,7 @@ export default function ImageGallery({
                     className="h-12 w-12 shrink-0 rounded-lg border border-gray-200 bg-white object-cover dark:border-gray-700"
                   />
                   <div className="min-w-0 flex-1">
-                    {img.is_main ? (
+                    {(firstIsMain ? i === 0 : img.is_main) ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-bold text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">
                         <Star className="h-3 w-3" />
                         الأساسية

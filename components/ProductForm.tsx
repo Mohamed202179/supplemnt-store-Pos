@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { uploadImageFile, MAX_IMAGE_BYTES } from "@/lib/uploadImage";
-import { productImages, variantImages, MAX_PRODUCT_IMAGES } from "@/lib/productImages";
+import { variantImages, MAX_PRODUCT_IMAGES } from "@/lib/productImages";
 import { isMissingFn } from "@/lib/supabaseErrors";
 import ImageGallery, { type GalleryImage } from "@/components/ImageGallery";
 import VariantFactsEditor from "@/components/VariantFactsEditor";
@@ -39,19 +39,14 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
   );
   const [imageFile, setImageFile] = useState<File | null>(null);
   // صور النوع الواحد (نكهة/حجم): تظهر بس للمنتج اللي جوه مجموعة، ومفتاحها المنتج نفسه.
-  const [galleryReadError, setGalleryReadError] = useState("");
   const [variantReadError, setVariantReadError] = useState("");
   const [vGallery, setVGallery] = useState<GalleryImage[] | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
-  // صور زيادة للمنتج (جاليري صفحة المنتج على الموقع). المفتاح هو نفسه اللي
-  // الموقع بيستخدمه: مجموعة المنتج لو ليه أطعمة/أحجام، وإلا المنتج نفسه.
-  const galleryKey = initial?.group_id ?? initial?.id ?? presetGroupId ?? null;
-  const [gallery, setGallery] = useState<GalleryImage[] | null>(null);
-
+  const contentKey = initial?.group_id ?? initial?.id ?? null;
   const initialGroupId = initial?.group_id ?? presetGroupId ?? "";
-  // مفتاح صور النوع: المنتج نفسه، وبس لو هو جوه مجموعة (طعم/حجم).
-  const variantKey = initial?.group_id ? initial.id : null;
+  // كل صنف محفوظ له جاليري مستقل، سواء ضمن مجموعة أو مستقل.
+  const variantKey = initial?.id ?? null;
   const [groupMode, setGroupMode] = useState<GroupMode>(
     initialGroupId ? "existing" : "none"
   );
@@ -85,38 +80,6 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
       .order("name")
       .then(({ data }) => setGroups((data ?? []) as ProductGroup[]));
   }, []);
-
-  useEffect(() => {
-    let mounted = true;
-
-    if (!galleryKey) {
-      setGallery([]);
-      return;
-    }
-
-    setGallery(null);
-    setGalleryReadError("");
-    productImages
-      .all()
-      .then((map) => {
-        if (mounted) setGallery(map[galleryKey] ?? []);
-      })
-      .catch((e) => {
-        if (!mounted) return;
-        // null = الجدول مش متاح، فالشاشة بتقول إن ملف sql/17 لسه ما اتشغّلش.
-        setGallery(null);
-        setGalleryReadError(isMissingFn(e) ? "إعداد صور المتجر ناقص للبراند ده." : "تعذّر تحميل الصور. افتح تعديل المنتج من جديد قبل تغيير الصور.");
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [galleryKey]);
-
-  async function saveGallery(next: GalleryImage[]) {
-    if (!galleryKey) return;
-    setGallery(await productImages.save(galleryKey, next));
-  }
 
   // صور النوع الواحد: بتتحمّل وبتتحفظ بمفتاح المنتج نفسه (مش المجموعة)،
   // وبنفس دالة شاشة إدارة الموقع، عشان المتجر يعرضها لنفس النوع بس.
@@ -373,34 +336,24 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
         )}
       </div>
 
-      <ImageGallery
-        id={galleryKey}
-        images={gallery}
-        onChange={saveGallery}
-        max={MAX_PRODUCT_IMAGES}
-        title="صور المجموعة"
-        hint="دي صور المجموعة كلها: بتظهر لكل الأنواع اللي جواها (كل الأطعمة والأحجام). الصورة اللي فوق هي صورة المنتج في الـ POS والفاتورة، والصور اللي هنا بتظهر في جاليري صفحة المنتج على الموقع لكل نوع ملهوش صور خاصة بيه تحت. التغيير بيظهر على الموقع على طول."
-        saveFirstText="احفظ المنتج الأول، وبعد كده ترفع صوره الزيادة هنا."
-        missingTableText={galleryReadError || "جارِ تحميل صور المنتج…"}
-      />
-
       {variantKey && (
         <ImageGallery
           id={variantKey}
           images={vGallery}
           onChange={saveVGallery}
           max={MAX_PRODUCT_IMAGES}
-          title="صور النوع ده"
-          hint="دي صور النوع الواحد بس (الطعم/الحجم اللي بتعدله دلوقتي). لو حطيت صورة هنا، العميل لما يختار النوع ده على الموقع بيشوفها مكان صور المجموعة. لو سبتها فاضية، النوع ده بيفضل على صور المجموعة زي دلوقتي."
+          title={initial?.group_id ? "صور النوع ده" : "صور المنتج"}
+          firstIsMain
+          hint="دي صور الصنف اللي بتعدّله دلوقتي على المتجر. أول صورة في الترتيب هي الأساسية. قدّم الصورة اللي عايزها تظهر الأول."
           saveFirstText="احفظ المنتج الأول، وبعد كده ترفع صور النوع ده هنا."
           missingTableText={variantReadError || "جارِ تحميل صور النوع…"}
         />
       )}
 
       {/* محتوى المنتج: وصف/فوائد/مكونات/طريقة استخدام/جرعات/أهداف، بيظهر على المتجر.
-          المفتاح هو نفسه مفتاح صور المجموعة، فالمحتوى واحد لكل النكهات والأحجام. */}
+          المحتوى واحد لكل النكهات والأحجام داخل المجموعة. */}
       {initial && (groupMode === "none" ? null : groupMode === "existing" ? selectedGroupId : "new") === (initial.group_id ?? null) ? (
-        <ProductContentSection key={galleryKey} productId={galleryKey} />
+        <ProductContentSection key={contentKey} productId={contentKey} />
       ) : (
         <p className="text-xs text-gray-500">احفظ المنتج والمجموعة الأول، وبعدها افتح تعديل المنتج لإضافة محتواه.</p>
       )}

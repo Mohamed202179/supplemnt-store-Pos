@@ -39,13 +39,15 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
   );
   const [imageFile, setImageFile] = useState<File | null>(null);
   // صور النوع الواحد (نكهة/حجم): تظهر بس للمنتج اللي جوه مجموعة، ومفتاحها المنتج نفسه.
+  const [galleryReadError, setGalleryReadError] = useState("");
+  const [variantReadError, setVariantReadError] = useState("");
   const [vGallery, setVGallery] = useState<GalleryImage[] | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
   // صور زيادة للمنتج (جاليري صفحة المنتج على الموقع). المفتاح هو نفسه اللي
   // الموقع بيستخدمه: مجموعة المنتج لو ليه أطعمة/أحجام، وإلا المنتج نفسه.
   const galleryKey = initial?.group_id ?? initial?.id ?? presetGroupId ?? null;
-  const [gallery, setGallery] = useState<GalleryImage[] | null>([]);
+  const [gallery, setGallery] = useState<GalleryImage[] | null>(null);
 
   const initialGroupId = initial?.group_id ?? presetGroupId ?? "";
   // مفتاح صور النوع: المنتج نفسه، وبس لو هو جوه مجموعة (طعم/حجم).
@@ -92,6 +94,8 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
       return;
     }
 
+    setGallery(null);
+    setGalleryReadError("");
     productImages
       .all()
       .then((map) => {
@@ -100,7 +104,8 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
       .catch((e) => {
         if (!mounted) return;
         // null = الجدول مش متاح، فالشاشة بتقول إن ملف sql/17 لسه ما اتشغّلش.
-        setGallery(isMissingFn(e) ? null : []);
+        setGallery(null);
+        setGalleryReadError(isMissingFn(e) ? "إعداد صور المتجر ناقص للبراند ده." : "تعذّر تحميل الصور. افتح تعديل المنتج من جديد قبل تغيير الصور.");
       });
 
     return () => {
@@ -121,6 +126,8 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
       setVGallery([]);
       return;
     }
+    setVGallery(null);
+    setVariantReadError("");
     variantImages
       .all()
       .then((map) => {
@@ -128,7 +135,8 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
       })
       .catch((e) => {
         if (!mounted) return;
-        setVGallery(isMissingFn(e) ? null : []);
+        setVGallery(null);
+        setVariantReadError(isMissingFn(e) ? "إعداد صور المتجر ناقص للبراند ده." : "تعذّر تحميل الصور. افتح تعديل المنتج من جديد قبل تغيير الصور.");
       });
     return () => {
       mounted = false;
@@ -373,7 +381,7 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
         title="صور المجموعة"
         hint="دي صور المجموعة كلها: بتظهر لكل الأنواع اللي جواها (كل الأطعمة والأحجام). الصورة اللي فوق هي صورة المنتج في الـ POS والفاتورة، والصور اللي هنا بتظهر في جاليري صفحة المنتج على الموقع لكل نوع ملهوش صور خاصة بيه تحت. التغيير بيظهر على الموقع على طول."
         saveFirstText="احفظ المنتج الأول، وبعد كده ترفع صوره الزيادة هنا."
-        missingTableText="جدول صور المنتجات مش موجود في القاعدة. شغّل ملف sql/17_web_product_images.sql مرة واحدة، أو استخدم لينك صورة."
+        missingTableText={galleryReadError || "جارِ تحميل صور المنتج…"}
       />
 
       {variantKey && (
@@ -385,7 +393,7 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
           title="صور النوع ده"
           hint="دي صور النوع الواحد بس (الطعم/الحجم اللي بتعدله دلوقتي). لو حطيت صورة هنا، العميل لما يختار النوع ده على الموقع بيشوفها مكان صور المجموعة. لو سبتها فاضية، النوع ده بيفضل على صور المجموعة زي دلوقتي."
           saveFirstText="احفظ المنتج الأول، وبعد كده ترفع صور النوع ده هنا."
-          missingTableText="جدول صور الأنواع مش موجود في القاعدة. شغّل ملف sql/22_web_variant_images.sql مرة واحدة، أو استخدم لينك صورة."
+          missingTableText={variantReadError || "جارِ تحميل صور النوع…"}
         />
       )}
 

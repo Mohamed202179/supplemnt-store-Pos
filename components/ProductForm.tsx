@@ -304,8 +304,11 @@ export default function ProductForm({ initial, presetGroupId }: Props) {
 
       <div>
         <span className="mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-400">
-          صورة المنتج (اختياري)
+          صورة المنتج في الـPOS (اختياري)
         </span>
+        <p className="mb-2 text-[11px] text-gray-500 dark:text-gray-400">
+          بتظهر في شاشة البيع، والمتجر ممكن يستخدمها لو مفيش صور مضافة للصنف.
+        </p>
 
         {imagePreview ? (
           <div className="relative w-full">

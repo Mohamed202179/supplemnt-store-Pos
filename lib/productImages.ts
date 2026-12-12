@@ -101,7 +101,7 @@ export const variantImages = {
 
   /** حفظ صور نوع واحد: القايمة بتحل مكان اللي موجودة. */
   async save(variantId: string, images: GalleryImage[]): Promise<GalleryImage[]> {
-    const r = await rpc<{ images?: unknown[] }>("web_admin_variant_images_save", {
+    const r = await rpc<unknown[] | { images?: unknown[] }>("web_admin_variant_images_save", {
       p_variant_id: variantId,
       p_images: images.map((img, i) => ({
         image_url: img.image_url,
@@ -109,7 +109,9 @@ export const variantImages = {
         is_main: img.is_main,
       })),
     });
-    const saved = Array.isArray(r?.images) ? r.images.map(normalize) : [];
+    const rows = Array.isArray(r) ? r : r?.images;
+    if (!Array.isArray(rows)) throw new Error("رد حفظ صور النوع غير متوقع. افتح التعديل من جديد للتأكد من الصور.");
+    const saved = rows.map(normalize);
     return saved.sort((a, b) => a.position - b.position);
   },
 };

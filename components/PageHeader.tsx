@@ -7,10 +7,12 @@ export default function PageHeader({
   title,
   action,
   showBack,
+  onBack,
 }: {
   title: string;
   action?: React.ReactNode;
   showBack?: boolean;
+  onBack?: () => void;
 }) {
   const router = useRouter();
 
@@ -19,7 +21,7 @@ export default function PageHeader({
       <div className="flex min-w-0 items-center gap-1">
         {showBack && (
           <button
-            onClick={() => router.back()}
+            onClick={onBack ?? (() => router.back())}
             className="-mr-1 shrink-0 rounded-lg p-1.5 text-gray-500 active:bg-gray-100 dark:text-gray-400 dark:active:bg-gray-800"
             aria-label="رجوع"
           >

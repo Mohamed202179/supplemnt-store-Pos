@@ -12,6 +12,7 @@ import PageHeader from "@/components/PageHeader";
 import StockBadge from "@/components/StockBadge";
 import OwnerGate from "@/components/OwnerGate";
 import { ChevronUp, ChevronDown, ChevronLeft, ShoppingBag, Package, FolderOpen } from "lucide-react";
+import { uploadImageFile, MAX_IMAGE_BYTES } from "@/lib/uploadImage";
 import CategoryTile from "@/components/CategoryTile";
 
 const NO_CATEGORY = "__none__";
@@ -27,6 +28,11 @@ function ProductsPageContent() {
   const [search, setSearch] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [imageGroup, setImageGroup] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [removeGroupImage, setRemoveGroupImage] = useState(false);
+  const [savingGroupImage, setSavingGroupImage] = useState(false);
+  const [groupImageError, setGroupImageError] = useState("");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   const router = useRouter();
@@ -118,6 +124,39 @@ function ProductsPageContent() {
 
     await supabase.from("products").update({ is_active: false }).eq("id", id);
     load();
+  }
+
+  function editGroupImage(id: string | null) {
+    setImageGroup(id);
+    setImageFile(null);
+    setRemoveGroupImage(false);
+    setGroupImageError("");
+  }
+
+  async function saveGroupImage(group: ProductGroup) {
+    if (savingGroupImage || (!imageFile && !removeGroupImage)) return;
+    setSavingGroupImage(true);
+    setGroupImageError("");
+    try {
+      let imageUrl: string | null = null;
+      if (!removeGroupImage && imageFile) {
+        const result = await uploadImageFile(imageFile);
+        if (result.failed || !result.url) throw new Error("تعذّر رفع الصورة. جرّب تاني.");
+        imageUrl = result.url;
+      }
+      // Change only this group's image reference; never delete storage objects.
+      let update = supabase.from("product_groups").update({ image_url: imageUrl }).eq("id", group.id);
+      update = group.image_url === null ? update.is("image_url", null) : update.eq("image_url", group.image_url);
+      const { data, error } = await update.select("id,image_url").maybeSingle();
+      if (error) throw new Error("تعذّر حفظ صورة المجموعة. التعديل ما اتسجّلش.");
+      if (!data) throw new Error("صورة المجموعة اتغيّرت في مكان تاني. حدّث الصفحة وجرب تاني.");
+      setGroups(previous => previous.map(item => item.id === group.id ? { ...item, image_url: data.image_url } : item));
+      editGroupImage(null);
+    } catch (e) {
+      setGroupImageError(e instanceof Error ? e.message : "تعذّر تعديل الصورة.");
+    } finally {
+      setSavingGroupImage(false);
+    }
   }
 
   function toggleGroup(id: string) {
@@ -351,6 +390,38 @@ function ProductsPageContent() {
 
                       {expanded && (
                         <div className="space-y-2 border-t border-gray-100 dark:border-gray-800 p-3">
+                          {imageGroup !== group.id ? (
+                            <button type="button" onClick={() => editGroupImage(group.id)} disabled={savingGroupImage}
+                              className="rounded-lg border border-brand-200 px-3 py-2 text-xs font-bold text-brand-700 dark:border-brand-800 dark:text-brand-300">
+                              تعديل صورة المجموعة
+                            </button>
+                          ) : (
+                            <fieldset disabled={savingGroupImage} className="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+                              <legend className="px-1 text-xs font-bold">صورة المجموعة: {group.name}</legend>
+                              <label className="block text-xs font-semibold">اختار صورة جديدة
+                                <input type="file" accept="image/*" className="mt-2 block max-w-full text-xs" onChange={e => {
+                                  const next = e.target.files?.[0] ?? null;
+                                  setImageFile(null); setRemoveGroupImage(false); setGroupImageError("");
+                                  if (next && (!next.type.startsWith("image/") || next.size > MAX_IMAGE_BYTES)) {
+                                    setGroupImageError("اختار صورة حجمها ٥ ميجا أو أقل."); return;
+                                  }
+                                  setImageFile(next);
+                                }} />
+                              </label>
+                              {group.image_url && <button type="button" aria-pressed={removeGroupImage} onClick={() => {
+                                setRemoveGroupImage(!removeGroupImage); setGroupImageError("");
+                              }} className="block rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+                                {removeGroupImage ? "تراجع عن إزالة الصورة" : "إزالة الصورة الحالية"}
+                              </button>}
+                              {removeGroupImage && <p role="status" className="text-xs text-red-700 dark:text-red-300">الصورة هتتشال من المجموعة بعد الحفظ. صور الأنواع مش هتتغيّر.</p>}
+                              {groupImageError && <p role="alert" className="text-xs text-red-600">{groupImageError}</p>}
+                              <div className="flex gap-2">
+                                <button type="button" disabled={!imageFile && !removeGroupImage} onClick={() => void saveGroupImage(group)}
+                                  className="rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{savingGroupImage ? "جارِ الحفظ…" : "حفظ صورة المجموعة"}</button>
+                                <button type="button" onClick={() => editGroupImage(null)} className="px-3 py-2 text-xs font-semibold">إلغاء</button>
+                              </div>
+                            </fieldset>
+                          )}
                           {variants.map((p) => (
                             <div
                               key={p.id}

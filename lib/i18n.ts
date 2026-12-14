@@ -80,6 +80,15 @@ const ar = {
   item_staff_label: "الموظفين",
   item_staff_desc: "إضافة كاشير وإدارة الصلاحيات",
 
+  // طلبات الجملة
+  item_wholesale_label: "طلبات الجملة",
+  item_wholesale_desc: "تسليم بضاعة للعملاء وتتبع البيع والتحصيل",
+  wholesale_title: "طلبات الجملة",
+  wholesale_new: "تسليم جديد",
+  wholesale_owed: "مستحق على العملاء",
+  wholesale_goods: "بضاعة عند العملاء",
+  wholesale_empty: "مفيش تسليمات مفتوحة",
+
   more_section_catalog: "الكتالوج",
   more_section_purchasing: "المشتريات والموردين",
   more_section_finance: "الديون والتقارير",
@@ -243,6 +252,15 @@ const en: Record<keyof typeof ar, string> = {
   item_settings_desc: "Change password and language",
   item_staff_label: "Staff",
   item_staff_desc: "Add cashiers and manage access",
+
+  // Wholesale orders
+  item_wholesale_label: "Wholesale orders",
+  item_wholesale_desc: "Hand goods to customers and track sales and collections",
+  wholesale_title: "Wholesale orders",
+  wholesale_new: "New delivery",
+  wholesale_owed: "Owed by customers",
+  wholesale_goods: "Goods with customers",
+  wholesale_empty: "No open deliveries",
 
   more_section_catalog: "Catalog",
   more_section_purchasing: "Purchases & Suppliers",

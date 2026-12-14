@@ -77,6 +77,7 @@ export default function SaleDetailPage({ params }: { params: { id: string } }) {
   const [notice, setNotice] = useState("");
   const [sharing, setSharing] = useState(false);
   const [itemImages, setItemImages] = useState<Record<string, string>>({}); // product_id -> رابط الصورة
+  const [isWholesale, setIsWholesale] = useState(false); // فاتورة جملة (شارة «جملة»)
   const [withImages, setWithImages] = useState(true); // إظهار صور المنتجات في صورة الفاتورة (بيتحفظ على الجهاز)
   const imageRef = useRef<File | null>(null); // الصورة المجهّزة مسبقًا للمشاركة
   const [imageState, setImageState] = useState<"preparing" | "ready" | "failed">("preparing");
@@ -120,6 +121,15 @@ export default function SaleDetailPage({ params }: { params: { id: string } }) {
     }
     setSale((s as unknown as Sale) ?? null);
     setItems((it ?? []) as unknown as SaleItem[]);
+
+    // شارة «جملة»: عمود جديد في القالب. قاعدة براند لسه ما اترقّتش مش هترجّعه،
+    // والفاتورة بتفتح عادي من غير الشارة.
+    try {
+      const wh = await (supabase as any).from("sales").select("is_wholesale").eq("id", params.id).maybeSingle();
+      setIsWholesale(!!wh?.data?.is_wholesale);
+    } catch {
+      setIsWholesale(false);
+    }
 
     // صور المنتجات للفاتورة: صورة المنتج نفسه، وإلا صورة المجموعة بتاعته. فشل الجلب مش بيأثر على الفاتورة.
     try {
@@ -330,7 +340,11 @@ export default function SaleDetailPage({ params }: { params: { id: string } }) {
   function buildWhatsAppText(): string {
     if (!sale) return "";
     const lines: string[] = [];
-    lines.push(`فاتورة ${brand.name} رقم ${sale.invoice_number}${sale.status === "cancelled" ? " (ملغاة)" : ""}`);
+    lines.push(
+      `فاتورة ${brand.name} رقم ${sale.invoice_number}${isWholesale ? " — طلبات جملة" : ""}${
+        sale.status === "cancelled" ? " (ملغاة)" : ""
+      }`
+    );
     lines.push("");
     for (const it of items) {
       const qty = Number(it.quantity);
@@ -556,7 +570,14 @@ export default function SaleDetailPage({ params }: { params: { id: string } }) {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-bold">فاتورة #{sale.invoice_number}</h1>
-            <p className="truncate text-xs text-white/70">{customerName}</p>
+            <p className="flex items-center gap-1.5 truncate text-xs text-white/70">
+              <span className="truncate">{customerName}</span>
+              {isWholesale && (
+                <span className="shrink-0 rounded-md bg-white/25 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  جملة
+                </span>
+              )}
+            </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <div className="flex items-center rounded-full bg-white/10 p-1" role="group" aria-label="تبديل المظهر">

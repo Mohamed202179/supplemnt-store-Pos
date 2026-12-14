@@ -1135,4 +1135,4 @@ function Row({ label, value, bold, tone }: { label: string; value: string; bold?
       </span>
     </div>
   );
-    }
+}

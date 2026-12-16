@@ -16,7 +16,7 @@ import PaymentMethodPicker from "@/components/PaymentMethodPicker";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useRole } from "@/components/RoleProvider";
 import { ReceiptImageData, renderReceiptImage } from "@/lib/receiptImage";
-import { PackageCheck, Plus, Share2, Undo2, Wallet, X } from "lucide-react";
+import { Package, PackageCheck, Plus, Share2, Undo2, Wallet, X } from "lucide-react";
 
 interface SheetState {
   kind: "sold" | "collect" | "return";
@@ -48,6 +48,29 @@ function receiptDate(iso: string): string {
 
 function receiptTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+}
+
+// صورة المنتج جنب السطر. لو مفيش صورة أو اللينك مش راضي يتحمل، بنعرض أيقونة
+// في نفس المقاس — مفيش صورة مكسورة ولا سطر بيفلت من مكانه.
+function ItemThumb({ url, name }: { url: string | null; name: string }) {
+  const [broken, setBroken] = useState(false);
+  const show = !!url && !broken;
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-white text-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-600">
+      {show ? (
+        <img
+          src={url as string}
+          alt={name}
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <Package className="h-4 w-4" />
+      )}
+    </div>
+  );
 }
 
 export default function WholesaleCustomerPage() {
@@ -389,13 +412,18 @@ export default function WholesaleCustomerPage() {
               <ul className="mt-2 space-y-2">
                 {itemsOf(d.delivery_id).map((it) => (
                   <li key={it.item_id} className="rounded-xl bg-gray-50 p-2.5 dark:bg-gray-800">
-                    <p className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
-                      {it.product_name_snapshot}
-                    </p>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      عنده {qtyText(it.qty_on_hand)} من {qtyText(it.quantity)} · القطعة بعد الخصم{" "}
-                      {formatEGP(it.quantity > 0 ? it.net_total / it.quantity : 0)}
-                    </p>
+                    <div className="flex items-start gap-2.5">
+                      <ItemThumb url={it.image_url} name={it.product_name_snapshot} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
+                          {it.product_name_snapshot}
+                        </p>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                          عنده {qtyText(it.qty_on_hand)} من {qtyText(it.quantity)} · القطعة بعد الخصم{" "}
+                          {formatEGP(it.quantity > 0 ? it.net_total / it.quantity : 0)}
+                        </p>
+                      </div>
+                    </div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
                       <span className="text-gray-500 dark:text-gray-400">اتبيع {formatEGP(it.sold_value)}</span>
                       <span className="text-gray-500 dark:text-gray-400">اتحصل {formatEGP(it.collected)}</span>

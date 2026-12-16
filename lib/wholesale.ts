@@ -40,6 +40,8 @@ export interface ItemStatus {
   sale_item_id: string;
   product_id: string | null;
   product_name_snapshot: string;
+  // صورة المنتج اللي بتتعرض جنب السطر (من products.image_url، ولو فاضية صورة المجموعة).
+  image_url: string | null;
   quantity: number;
   unit_list_price: number;
   line_discount: number;
@@ -140,6 +142,7 @@ function normalizeItem(raw: Record<string, unknown>): ItemStatus {
     sale_item_id: String(raw.sale_item_id),
     product_id: (raw.product_id as string | null) ?? null,
     product_name_snapshot: String(raw.product_name_snapshot ?? ""),
+    image_url: (raw.image_url as string | null) ?? null,
     quantity: num(raw.quantity),
     unit_list_price: num(raw.unit_list_price),
     line_discount: num(raw.line_discount),
@@ -160,6 +163,44 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw error;
   return data as T;
+}
+
+// ============================================================
+// صور بنود التسليم
+// البنود جاية من view wholesale_item_status وفيه product_id بس، فالصورة
+// بتتجاب من نفس المكان اللي كل الشاشات بتجيب منه: products.image_url
+// (لينك كامل من التخزين). ولو المنتج نوع جوه مجموعة وملهوش صورة، بنستعمل
+// صورة المجموعة — نفس اللي كارت الاختيار بيعرضه. لو الاتنين فاضيين
+// (أو الصورة مش راضية تتحمّل) الواجهة بتعرض أيقونة مكانها.
+// فشل الصور مش بيمنع البنود من الظهور: بنرجّع البنود زي ما هي.
+// ============================================================
+async function fillItemImages(items: ItemStatus[]): Promise<ItemStatus[]> {
+  const productIds = [...new Set(items.map((i) => i.product_id).filter((id): id is string => !!id))];
+  if (productIds.length === 0) return items;
+
+  const { data, error } = await supabase.from("products").select("id, image_url, group_id").in("id", productIds);
+  if (error) return items;
+
+  const rows = (data ?? []) as { id: string; image_url: string | null; group_id: string | null }[];
+  const byProduct = new Map<string, { image_url: string | null; group_id: string | null }>();
+  for (const r of rows) byProduct.set(String(r.id), r);
+
+  // المنتجات اللي ملهاش صورة ومربوطة بمجموعة: صورة المجموعة.
+  const groupIds = [...new Set(rows.filter((r) => !r.image_url && r.group_id).map((r) => String(r.group_id)))];
+  const groupImage = new Map<string, string | null>();
+  if (groupIds.length > 0) {
+    const { data: groups } = await supabase.from("product_groups").select("id, image_url").in("id", groupIds);
+    for (const g of (groups ?? []) as { id: string; image_url: string | null }[]) {
+      groupImage.set(String(g.id), g.image_url);
+    }
+  }
+
+  return items.map((item) => {
+    if (item.image_url || !item.product_id) return item;
+    const product = byProduct.get(item.product_id);
+    const url = product?.image_url || (product?.group_id ? groupImage.get(product.group_id) : null) || null;
+    return { ...item, image_url: url };
+  });
 }
 
 export const wholesale = {
@@ -193,7 +234,7 @@ export const wholesale = {
     if (colls.error) throw colls.error;
     return {
       delivery: d.data ? normalizeDelivery(d.data as Record<string, unknown>) : null,
-      items: (items.data ?? []).map((r) => normalizeItem(r as Record<string, unknown>)),
+      items: await fillItemImages((items.data ?? []).map((r) => normalizeItem(r as Record<string, unknown>))),
       collections: ((colls.data ?? []) as Record<string, unknown>[]).map((r) => ({
         id: String(r.id),
         collection_number: num(r.collection_number),
@@ -227,7 +268,8 @@ export const wholesale = {
       .in("delivery_id", ids)
       .order("line_no");
     if (itemsError) throw itemsError;
-    return { deliveries, items: (rows ?? []).map((r) => normalizeItem(r as Record<string, unknown>)) };
+    const itemList = (rows ?? []).map((r) => normalizeItem(r as Record<string, unknown>));
+    return { deliveries, items: await fillItemImages(itemList) };
   },
 
   /** كل عملاء المتجر (لاختيار العميل في تسليم جديد). */

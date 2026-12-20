@@ -86,10 +86,11 @@ export const productImages = {
  * باقي صور الجاليري بتفضل مكانها ورا الصورة الجديدة، والصور الزيادة عن الحد
  * بتتشال من آخر القايمة.
  */
-export async function setSiteMainImage(productKey: string, url: string): Promise<void> {
+export async function setSiteMainImage(productKey: string, url: string, existing?: GalleryImage[]): Promise<void> {
   if (!productKey || !url) return;
-  const all = await productImages.all();
-  const rest = (all[productKey] ?? []).filter((img) => img.image_url !== url);
+  const rest = (existing ?? (await productImages.all())[productKey] ?? []).filter(
+    (img) => img.image_url !== url
+  );
   const next: GalleryImage[] = [
     { image_url: url, position: 1, is_main: true },
     ...rest.slice(0, MAX_PRODUCT_IMAGES - 1).map((img, i) => ({

@@ -13,7 +13,7 @@ import StockBadge from "@/components/StockBadge";
 import OwnerGate from "@/components/OwnerGate";
 import { ChevronUp, ChevronDown, ChevronLeft, ShoppingBag, Package, FolderOpen } from "lucide-react";
 import { uploadImageFile, MAX_IMAGE_BYTES } from "@/lib/uploadImage";
-import { setSiteMainImage } from "@/lib/productImages";
+import { productImages, setSiteMainImage } from "@/lib/productImages";
 import CategoryTile from "@/components/CategoryTile";
 
 const NO_CATEGORY = "__none__";
@@ -44,6 +44,44 @@ function ProductsPageContent() {
   const gridScrollYRef = useRef(0);
 
   useEffect(() => { void load(); }, []);
+
+  // مزامنة مرة واحدة للصور اللي اتغيّرت في الـPOS قبل ما الصورة تبدأ تتكتب في
+  // جدول صور الموقع. الصورة اللي في الـPOS أحدث من اللي المتجر بيعرضها = التغيير
+  // ده عمره ما وصل للمتجر. بنرفعها أساسية مرة واحدة، وبعد كده المزامنة بتحصل
+  // وقت الحفظ نفسه (ProductForm وحفظ صورة المجموعة).
+  // المجموعات اللي أنواعها ليها صور مختلفة بتسيب صورتها العائلية زي ما هي.
+  const syncedRef = useRef(false);
+  useEffect(() => {
+    if (loading || syncedRef.current || products.length === 0) return;
+    syncedRef.current = true;
+    const KEY = "pos:site-image-sync:v1";
+    try { if (localStorage.getItem(KEY)) return; } catch { return; }
+    void (async () => {
+      try {
+        const siteImages = await productImages.all();
+        const stamp = (url: string) => {
+          const head = (url || "").split("/").pop()!.split("-")[0];
+          return /^[0-9]{13}$/.test(head) ? Number(head) : 0;
+        };
+        const byKey = new Map<string, Product[]>();
+        for (const p of products) {
+          const k = p.group_id ?? p.id;
+          byKey.set(k, [...(byKey.get(k) ?? []), p]);
+        }
+        for (const [key, rows] of Array.from(byKey)) {
+          const existing = siteImages[key] ?? [];
+          if (!existing.length) continue;
+          const photos = rows.map((r) => r.image_url).filter(Boolean) as string[];
+          if (!photos.length) continue;
+          if (rows.length > 1 && new Set(photos).size > 1) continue;
+          const newest = [...photos].sort((a, b) => stamp(b) - stamp(a))[0];
+          if (stamp(newest) <= stamp(existing[0].image_url)) continue;
+          await setSiteMainImage(key, newest, existing);
+        }
+        try { localStorage.setItem(KEY, "1"); } catch { /* private mode */ }
+      } catch { /* الشبكة أو الصلاحية: نجرب تاني في الفتحة الجاية */ }
+    })();
+  }, [loading, products]);
 
   useLayoutEffect(() => {
     let saved: Partial<ListState> | null = null;

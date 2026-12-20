@@ -103,11 +103,6 @@ export default function ProductContentSection({ productId }: { productId: string
         {dirty && !saving && <span className="text-[11px] font-semibold text-amber-600">فيه تعديل لسه ما اتحفظش</span>}
       </div>
 
-      <p className="mb-3 text-[11px] leading-5 text-gray-500 dark:text-gray-400">
-        ده اللي بيظهر على المتجر في صفحة المنتج. بنبعت النص لخدمة ترجمة خارجية لو لغة ناقصة. بيتحفظ على المنتج نفسه، يعني كل النكهات والأحجام بتشترك فيه. لو كتبت
-        عربي وسيبت الإنجليزي فاضي (أو العكس)، بيتترجم أوتوماتيك وقت الحفظ — وتقدر تعدّل الترجمة في أي وقت.
-      </p>
-
       {!productId ? (
         <p className="rounded-lg bg-white p-3 text-xs text-gray-500 dark:bg-gray-900 dark:text-gray-400">
           احفظ المنتج الأول، وبعد كده تكتب محتواه هنا.

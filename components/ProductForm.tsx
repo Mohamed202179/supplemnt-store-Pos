@@ -358,7 +358,7 @@ export default function ProductForm({ initial, presetGroupId, onSaved }: Props) 
       {/* محتوى المنتج: وصف/فوائد/مكونات/طريقة استخدام/جرعات/أهداف، بيظهر على المتجر.
           المحتوى واحد لكل النكهات والأحجام داخل المجموعة. */}
       {initial && (groupMode === "none" ? null : groupMode === "existing" ? selectedGroupId : "new") === (initial.group_id ?? null) ? (
-        <ProductContentSection key={contentKey} productId={contentKey} />
+        <ProductContentSection productId={contentKey} />
       ) : (
         <p className="text-xs text-gray-500">احفظ المنتج والمجموعة الأول، وبعدها افتح تعديل المنتج لإضافة محتواه.</p>
       )}

@@ -19,10 +19,6 @@ import { isMissingFn } from "@/lib/supabaseErrors";
 // الحقول اللي ليها عربي وإنجليزي: المفتاح، الاسم، وعدد السطور.
 const TEXT_FIELDS: { key: string; label: string; rows: number; hint?: string }[] = [
   { key: "description", label: "الوصف", rows: 4 },
-  { key: "benefits", label: "الفوائد", rows: 4, hint: "كل فايدة في سطر لوحدها" },
-  { key: "ingredients", label: "المكونات", rows: 3 },
-  { key: "usage", label: "طريقة الاستخدام", rows: 3 },
-  { key: "goals", label: "الأهداف", rows: 2, hint: "كل هدف في سطر لوحده" },
 ];
 
 export default function ProductContentSection({ productId }: { productId: string | null }) {

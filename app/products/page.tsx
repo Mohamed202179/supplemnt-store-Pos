@@ -70,13 +70,17 @@ function ProductsPageContent() {
         }
         for (const [key, rows] of Array.from(byKey)) {
           const existing = siteImages[key] ?? [];
-          if (!existing.length) continue;
+          // صورة واحدة بس في جدول الموقع = الصورة اللي اتنسخت وقت إنشاء المنتج،
+          // مش جاليري اختاره المالك. الجاليري اللي فيه أكتر من صورة بيتساب زي ما هو.
+          if (existing.length !== 1) continue;
           const photos = rows.map((r) => r.image_url).filter(Boolean) as string[];
           if (!photos.length) continue;
           if (rows.length > 1 && new Set(photos).size > 1) continue;
           const newest = [...photos].sort((a, b) => stamp(b) - stamp(a))[0];
           if (stamp(newest) <= stamp(existing[0].image_url)) continue;
-          await setSiteMainImage(key, newest, existing);
+          // بنستبدل الصورة الوحيدة نفسها (نفس خانة صورة المنتج، نسخة أقدم)،
+          // فمفيش جاليري بيتغيّر ومفيش صورة زيادة بتتضاف.
+          await setSiteMainImage(key, newest, []);
         }
         try { localStorage.setItem(KEY, "1"); } catch { /* private mode */ }
       } catch { /* الشبكة أو الصلاحية: نجرب تاني في الفتحة الجاية */ }

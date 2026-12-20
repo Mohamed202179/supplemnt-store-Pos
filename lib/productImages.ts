@@ -75,6 +75,33 @@ export const productImages = {
 };
 
 // ============================================================
+// صورة المنتج الواحدة اللي في الـPOS (products.image_url) مش كفاية لوحدها:
+// المتجر بيعرض صورة المنتج من جدول صور الموقع (web_product_images) الأول،
+// وصورة الـPOS بتبقى بس احتياطي لما مفيش صور في الجدول. فمن غير الدالة دي،
+// أي صورة بتتغيّر من الـPOS بتتحفظ صح وبرضه المتجر بيفضل يعرض القديمة.
+// ============================================================
+
+/**
+ * بتخلي الصورة دي هي الأساسية في صور الموقع لنفس المفتاح (مجموعة أو منتج).
+ * باقي صور الجاليري بتفضل مكانها ورا الصورة الجديدة، والصور الزيادة عن الحد
+ * بتتشال من آخر القايمة.
+ */
+export async function setSiteMainImage(productKey: string, url: string): Promise<void> {
+  if (!productKey || !url) return;
+  const all = await productImages.all();
+  const rest = (all[productKey] ?? []).filter((img) => img.image_url !== url);
+  const next: GalleryImage[] = [
+    { image_url: url, position: 1, is_main: true },
+    ...rest.slice(0, MAX_PRODUCT_IMAGES - 1).map((img, i) => ({
+      ...img,
+      position: i + 2,
+      is_main: false,
+    })),
+  ];
+  await productImages.save(productKey, next);
+}
+
+// ============================================================
 // صور النوع الواحد (نكهة/حجم) — نفس جدول الموقع web_product_variant_images
 // ونفس دوال المالك اللي شاشة إدارة الموقع بتستخدمها (sql/22_web_variant_images.sql):
 //   web_admin_variant_images()                كل صور الأنواع

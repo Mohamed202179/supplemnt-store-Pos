@@ -13,6 +13,7 @@ import StockBadge from "@/components/StockBadge";
 import OwnerGate from "@/components/OwnerGate";
 import { ChevronUp, ChevronDown, ChevronLeft, ShoppingBag, Package, FolderOpen } from "lucide-react";
 import { uploadImageFile, MAX_IMAGE_BYTES } from "@/lib/uploadImage";
+import { setSiteMainImage } from "@/lib/productImages";
 import CategoryTile from "@/components/CategoryTile";
 
 const NO_CATEGORY = "__none__";
@@ -151,6 +152,10 @@ function ProductsPageContent() {
       if (error) throw new Error("تعذّر حفظ صورة المجموعة. التعديل ما اتسجّلش.");
       if (!data) throw new Error("صورة المجموعة اتغيّرت في مكان تاني. حدّث الصفحة وجرب تاني.");
       setGroups(previous => previous.map(item => item.id === group.id ? { ...item, image_url: data.image_url } : item));
+      // صورة المجموعة دي بتتخزن في product_groups.image_url، والمتجر مش بيقرا
+      // العمود ده خالص. فبنبعتها كمان كصورة أساسية في جدول صور الموقع للمجموعة
+      // نفسها، عشان تبان على المتجر. لو فشلت مايوقفش حفظ الصورة في الـPOS.
+      if (imageUrl) await setSiteMainImage(group.id, imageUrl).catch(() => {});
       editGroupImage(null);
     } catch (e) {
       setGroupImageError(e instanceof Error ? e.message : "تعذّر تعديل الصورة.");

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { uploadImageFile, MAX_IMAGE_BYTES } from "@/lib/uploadImage";
-import { variantImages, MAX_PRODUCT_IMAGES } from "@/lib/productImages";
+import { variantImages, setSiteMainImage, MAX_PRODUCT_IMAGES } from "@/lib/productImages";
 import { isMissingFn } from "@/lib/supabaseErrors";
 import ImageGallery, { type GalleryImage } from "@/components/ImageGallery";
 import VariantFactsEditor from "@/components/VariantFactsEditor";
@@ -289,6 +289,16 @@ export default function ProductForm({ initial, presetGroupId, onSaved }: Props) 
           : "حدث خطأ أثناء الحفظ، حاول مرة أخرى"
       );
       return;
+    }
+
+    // صورة المنتج اللي بتتغيّر من هنا لازم تبقى هي الأساسية في صور الموقع كمان.
+    // من غير السطر ده، الصورة بتتحفظ في products.image_url والمتجر بيفضل يعرض
+    // اللي في جدول صور الموقع (web_product_images) لأنه بيدور عليه الأول.
+    // لو الفشل هنا مايوقفش حفظ المنتج نفسه: الصورة في الـPOS اتحفظت خلاص.
+    if (initial && imageFile && finalImageUrl) {
+      await setSiteMainImage(finalGroupId ?? initial.id, finalImageUrl).catch(
+        () => {}
+      );
     }
 
     if (onSaved) onSaved();

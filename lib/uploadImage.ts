@@ -38,11 +38,32 @@ type ImageSet = {
   card: Copy | null;
 };
 
+// الشفافية بتتقاس من بكسلات الصورة نفسها، مش من نوع الملف. صورة PNG شفافة
+// بيقول عليها منتقي الملفات image/jpeg عادي، وكانت بتتحول JPEG على أسود.
+function bitmapHasAlpha(bitmap: ImageBitmap): boolean {
+  const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return false;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  try {
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 function drawToBlob(
   bitmap: ImageBitmap,
   maxDimension: number,
   quality: number,
-  type: "image/webp" | "image/jpeg"
+  type: "image/webp" | "image/jpeg",
+  flattenWhite = false
 ): Promise<Blob | null> {
   const scale = Math.min(
     1,
@@ -56,6 +77,13 @@ function drawToBlob(
   const context = canvas.getContext("2d");
 
   if (!context) return Promise.resolve(null);
+
+  // الصورة اللي فيها شفافية ولازم تتحول JPEG: خلفية بيضا الأول، عشان الشفاف
+  // يتحول أبيض مش أسود (JPEG مفيش فيه شفافية، والكانفاس الفاضي بيتحول أسود).
+  if (flattenWhite) {
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
@@ -79,13 +107,23 @@ async function makeCopy(
   bitmap: ImageBitmap,
   width: number,
   quality: number,
-  sourceSize: number
+  sourceSize: number,
+  alpha: boolean
 ): Promise<Copy | null> {
-  for (const [type, q] of [
-    ["image/webp", quality],
-    ["image/jpeg", quality],
-  ] as const) {
-    const blob = await drawToBlob(bitmap, width, q, type);
+  // الصورة الشفافة: WebP بس (بيحفظ الشفافية). لو WebP مش متاح أو مش أصغر،
+  // بنعمل JPEG على خلفية **بيضا** — مش JPEG على الشفافية (وده اللي كان بيعمل
+  // المربع الأسود تحت المنتجات).
+  const attempts: { type: "image/webp" | "image/jpeg"; flatten: boolean }[] = alpha
+    ? [
+        { type: "image/webp", flatten: false },
+        { type: "image/jpeg", flatten: true },
+      ]
+    : [
+        { type: "image/webp", flatten: false },
+        { type: "image/jpeg", flatten: false },
+      ];
+  for (const attempt of attempts) {
+    const blob = await drawToBlob(bitmap, width, quality, attempt.type, attempt.flatten);
     if (!blob) continue;
     const format = await sniffBlob(blob);
     if (shouldWriteCopy(blob.size, sourceSize, format)) {
@@ -95,7 +133,8 @@ async function makeCopy(
   return null;
 }
 
-async function buildImages(file: File): Promise<ImageSet> {
+// مصدّرة عشان تتختبر لوحدها من غير رفع فعلي (التحويل هو اللي بيتفحص).
+export async function buildImages(file: File): Promise<ImageSet> {
   const fallback: ImageSet = {
     main: file,
     mainFormat: null,
@@ -107,9 +146,10 @@ async function buildImages(file: File): Promise<ImageSet> {
 
   try {
     const bitmap = await createImageBitmap(file);
-    const hero = await makeCopy(bitmap, 1200, 0.82, file.size);
-    const card = await makeCopy(bitmap, 600, 0.78, file.size);
-    const mainCopy = await makeCopy(bitmap, 1200, 0.85, file.size);
+    const alpha = bitmapHasAlpha(bitmap);
+    const hero = await makeCopy(bitmap, 1200, 0.82, file.size, alpha);
+    const card = await makeCopy(bitmap, 600, 0.78, file.size, alpha);
+    const mainCopy = await makeCopy(bitmap, 1200, 0.85, file.size, alpha);
     bitmap.close();
 
     if (!mainCopy) return { ...fallback, hero, card };

@@ -62,7 +62,7 @@ function drawToBlob(
   bitmap: ImageBitmap,
   maxDimension: number,
   quality: number,
-  type: "image/webp" | "image/jpeg",
+  type: "image/webp" | "image/png" | "image/jpeg",
   flattenWhite = false
 ): Promise<Blob | null> {
   const scale = Math.min(
@@ -108,16 +108,30 @@ async function makeCopy(
   width: number,
   quality: number,
   sourceSize: number,
-  alpha: boolean
+  alpha: boolean,
+  allowPng = false
 ): Promise<Copy | null> {
   // الصورة الشفافة: WebP بس (بيحفظ الشفافية). لو WebP مش متاح أو مش أصغر،
   // بنعمل JPEG على خلفية **بيضا** — مش JPEG على الشفافية (وده اللي كان بيعمل
   // المربع الأسود تحت المنتجات).
-  const attempts: { type: "image/webp" | "image/jpeg"; flatten: boolean }[] = alpha
-    ? [
-        { type: "image/webp", flatten: false },
-        { type: "image/jpeg", flatten: true },
-      ]
+  // السلسلة: WebP، وبعده PNG، وبعدهم JPEG على أبيض.
+  // PNG مهم جدًا: سفاري على iPhone بيرجّع PNG لما نطلب WebP من الـcanvas،
+  // وكان الكود بيرفضه (لأنه كان بيقبل webp/jpg بس) فيروح على JPEG على أبيض —
+  // وده اللي كان بيعمل مستطيل أبيض حوالين المنتج. PNG بيحفظ الشفافية في أي متصفح.
+  // صورة شفافة:
+  //   الأصل (allowPng) → WebP، وبعده PNG شفاف، وآخر حل JPEG على أبيض.
+  //   النسخ (allowPng=false) → WebP بس. لو WebP مش متاح (سفاري) مفيش نسخة
+  //   خالص، والموقع بيرجع للأصل الـPNG الشفاف. مهم: ممنوع نكتب نسخة JPEG
+  //   بيضا للصورة الشفافة، لأن الموقع بيفضّل النسخة على الأصل، والمستطيل
+  //   الأبيض هيرجع تاني.
+  const attempts: { type: "image/webp" | "image/png" | "image/jpeg"; flatten: boolean }[] = alpha
+    ? allowPng
+      ? [
+          { type: "image/webp", flatten: false },
+          { type: "image/png", flatten: false },
+          { type: "image/jpeg", flatten: true },
+        ]
+      : [{ type: "image/webp", flatten: false }]
     : [
         { type: "image/webp", flatten: false },
         { type: "image/jpeg", flatten: false },
@@ -126,9 +140,12 @@ async function makeCopy(
     const blob = await drawToBlob(bitmap, width, quality, attempt.type, attempt.flatten);
     if (!blob) continue;
     const format = await sniffBlob(blob);
-    if (shouldWriteCopy(blob.size, sourceSize, format)) {
-      return { blob, format: format as VariantFormat };
-    }
+    // الصورة الشفافة: بنقبل PNG مهما كان حجمه — الشفافية أهم من بايتات.
+    // غير كده نفس القاعدة القديمة (لازم أصغر من الأصل).
+    const ok = alpha
+      ? (allowPng && format === "png") || (format !== "unknown" && shouldWriteCopy(blob.size, sourceSize, format))
+      : shouldWriteCopy(blob.size, sourceSize, format);
+    if (ok) return { blob, format: format as VariantFormat };
   }
   return null;
 }
@@ -149,7 +166,9 @@ export async function buildImages(file: File): Promise<ImageSet> {
     const alpha = bitmapHasAlpha(bitmap);
     const hero = await makeCopy(bitmap, 1200, 0.82, file.size, alpha);
     const card = await makeCopy(bitmap, 600, 0.78, file.size, alpha);
-    const mainCopy = await makeCopy(bitmap, 1200, 0.85, file.size, alpha);
+    // الأصل هو الوحيد اللي مسموح يبقى PNG (شفاف) — النسخ تفضل WebP/JPEG،
+    // والموقع بيرجع للأصل لو النسخة مش موجودة.
+    const mainCopy = await makeCopy(bitmap, 1200, 0.85, file.size, alpha, true);
     bitmap.close();
 
     if (!mainCopy) return { ...fallback, hero, card };

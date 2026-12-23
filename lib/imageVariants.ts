@@ -9,7 +9,7 @@
 //   <الاسم بدون الامتداد>-w600.webp   (الكارت)
 // ============================================================
 
-export type VariantFormat = "webp" | "jpg";
+export type VariantFormat = "webp" | "jpg" | "png";
 
 export type CopyInfo = {
   /** حجم النسخة بالبايت، أو null لو مش معروف. */

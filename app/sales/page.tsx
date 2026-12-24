@@ -127,7 +127,16 @@ export default function SalesPage() {
     () => cart.reduce((sum, line) => sum + line.product.selling_price * line.quantity, 0),
     [cart]
   );
-  const total = Math.max(0, subtotal - Number(discount || 0));
+  // خصم كل سطر: بالجنيه، ومش بيعدّي إجمالي السطر نفسه.
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const lineGross = (l: CartLine) => round2(l.product.selling_price * l.quantity);
+  const lineDiscountOf = (l: CartLine) => Math.min(Math.max(Number(l.discount ?? 0) || 0, 0), lineGross(l));
+  const lineNetOf = (l: CartLine) => round2(lineGross(l) - lineDiscountOf(l));
+  // مجموع خصومات المنتجات + الخصم الإضافي على الفاتورة = إجمالي الخصم.
+  const itemsDiscount = round2(cart.reduce((sum, l) => sum + lineDiscountOf(l), 0));
+  const invoiceDiscount = Math.max(0, Number(discount || 0) || 0);
+  const totalDiscount = round2(itemsDiscount + invoiceDiscount);
+  const total = Math.max(0, round2(subtotal - totalDiscount));
   const paid = Number(paidAmount || 0);
   const remaining = Math.max(0, total - paid);
 
@@ -160,6 +169,20 @@ export default function SalesPage() {
 
   function removeLine(productId: string) {
     setCart((prev) => prev.filter((l) => l.product.id !== productId));
+  }
+
+  // خصم على منتج واحد في الفاتورة. بيتخزّن على السطر، وبيتقصّ لو أكبر من
+  // إجمالي السطر، ولو الكمية قلت بعد كده الحساب بيقصّه تاني وقت الجمع.
+  function setLineDiscount(productId: string, value: string) {
+    const raw = Number(value);
+    setCart((prev) =>
+      prev.map((l) => {
+        if (l.product.id !== productId) return l;
+        const gross = l.product.selling_price * l.quantity;
+        const v = Number.isFinite(raw) ? Math.min(Math.max(raw, 0), gross) : 0;
+        return { ...l, discount: v };
+      })
+    );
   }
 
   async function createNewCustomer(e: React.FormEvent) {
@@ -240,7 +263,7 @@ export default function SalesPage() {
           customerId: selectedCustomer?.id ?? null,
           walkInName: walkInName.trim(),
           items: cart.map((l) => ({ product_id: l.product.id, quantity: l.quantity })),
-          discount: Number(discount) || 0,
+          discount: totalDiscount,
           paid,
           createdAt: saleTimestamp,
           paymentMethod: paid > 0 ? paymentMethod : null,
@@ -264,7 +287,7 @@ export default function SalesPage() {
       (sum, l) => sum + (l.product.selling_price - l.product.purchase_price) * l.quantity,
       0
     );
-    const profit = grossLineProfit - (Number(discount) || 0);
+    const profit = grossLineProfit - totalDiscount;
 
     const paymentStatus = remaining <= 0 ? "paid" : paid <= 0 ? "unpaid" : "partial";
 
@@ -274,7 +297,7 @@ export default function SalesPage() {
         customer_id: selectedCustomer?.id ?? null,
         customer_name_snapshot: selectedCustomer ? null : walkInName.trim() || "عميل نقدي",
         subtotal,
-        discount: Number(discount) || 0,
+        discount: totalDiscount,
         total,
         paid_amount: paid,
         remaining_amount: remaining,
@@ -299,7 +322,9 @@ export default function SalesPage() {
         quantity: line.quantity,
         unit_price: line.product.selling_price,
         unit_cost: line.product.purchase_price,
-        line_total: line.product.selling_price * line.quantity,
+        // إجمالي السطر بعد خصمه هو اللي بيتسجل، وسعر الوحدة بيفضل سعر القايمة،
+        // فخصم كل منتج يبقى مستخرج من الفاتورة نفسها (unit_price × الكمية − line_total).
+        line_total: lineNetOf(line),
       });
 
       const newStock = line.product.current_stock - line.quantity;
@@ -619,8 +644,30 @@ export default function SalesPage() {
                       </button>
                     </div>
                     <span className="font-bold text-brand-700 dark:text-brand-300">
-                      {formatEGP(line.product.selling_price * line.quantity)}
+                      {formatEGP(lineNetOf(line))}
                     </span>
+                  </div>
+                  {/* خصم المنتج نفسه: بيتخصم من السطر، ومجموعه بيظهر في «خصم المنتجات»
+                      تحت في صندوق الحساب. */}
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-gray-100 dark:border-gray-800 pt-2">
+                    <label className="flex min-w-0 items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
+                      <span className="shrink-0">خصم المنتج</span>
+                      <input
+                        value={line.discount ? String(line.discount) : ""}
+                        onChange={(e) => setLineDiscount(line.product.id, e.target.value)}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        max={lineGross(line)}
+                        placeholder="0"
+                        className="w-20 rounded-lg border border-gray-200 dark:border-gray-700 px-2 py-1 text-left dark:bg-gray-800 dark:text-gray-100"
+                      />
+                    </label>
+                    {lineDiscountOf(line) > 0 && (
+                      <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">
+                        قبل الخصم {formatEGP(lineGross(line))}
+                      </span>
+                    )}
                   </div>
                 </li>
               ))}
@@ -643,9 +690,10 @@ export default function SalesPage() {
           </div>
 
           <div className="space-y-2 rounded-xl bg-white dark:bg-gray-900 p-4 shadow-sm">
-            <Row label="الإجمالي الفرعي" value={formatEGP(subtotal)} />
+            <Row label="الإجمالي قبل الخصم" value={formatEGP(subtotal)} />
+            <Row label="خصم المنتجات" value={formatEGP(itemsDiscount)} />
             <label className="flex items-center justify-between text-sm">
-              <span className="text-gray-500 dark:text-gray-400 dark:text-gray-500">الخصم</span>
+              <span className="text-gray-500 dark:text-gray-400 dark:text-gray-500">خصم إضافي على الفاتورة</span>
               <input
                 value={discount}
                 onChange={(e) => setDiscount(e.target.value)}
@@ -655,7 +703,8 @@ export default function SalesPage() {
                 className="w-24 rounded-lg border border-gray-200 dark:border-gray-700 px-2 py-1 text-left"
               />
             </label>
-            <Row label="الإجمالي" value={formatEGP(total)} bold />
+            <Row label="إجمالي الخصم" value={formatEGP(totalDiscount)} />
+            <Row label="الإجمالي بعد الخصم" value={formatEGP(total)} bold />
             <label className="flex items-center justify-between text-sm">
               <span className="text-gray-500 dark:text-gray-400 dark:text-gray-500">المبلغ المدفوع</span>
               <input

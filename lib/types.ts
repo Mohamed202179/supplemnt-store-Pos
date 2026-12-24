@@ -246,6 +246,8 @@ export const MOVEMENT_TYPE_LABELS: Record<StockMovement["type"], string> = {
 export interface CartLine {
   product: Product;
   quantity: number;
+  // خصم على السطر نفسه (بالجنيه، من إجمالي السطر قبل الخصم). فاضي = مفيش خصم.
+  discount?: number;
 }
 
 export interface PurchaseCartLine {

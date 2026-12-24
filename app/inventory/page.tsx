@@ -254,7 +254,7 @@ export default function InventoryPage() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button
             onClick={() => setStatusFilter(statusFilter === "out" ? "all" : "out")}
-            className={`rounded-2xl px-1.5 py-2.5 text-center bg-slate-50 dark:bg-slate-500/10 ${statusFilter === "out" ? "ring-2 ring-slate-400" : ""}`}
+            className={`order-4 rounded-2xl px-1.5 py-2.5 text-center bg-slate-50 dark:bg-slate-500/10 ${statusFilter === "out" ? "ring-2 ring-slate-400" : ""}`}
           >
             <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-slate-400 text-white">
               <PackageX className="h-3.5 w-3.5" />
@@ -265,7 +265,7 @@ export default function InventoryPage() {
           </button>
           <button
             onClick={() => setStatusFilter(statusFilter === "low" ? "all" : "low")}
-            className={`rounded-2xl px-1.5 py-2.5 text-center bg-red-50 dark:bg-red-500/10 ${statusFilter === "low" ? "ring-2 ring-red-500" : ""}`}
+            className={`order-3 rounded-2xl px-1.5 py-2.5 text-center bg-red-50 dark:bg-red-500/10 ${statusFilter === "low" ? "ring-2 ring-red-500" : ""}`}
           >
             <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white">
               <AlertCircle className="h-3.5 w-3.5" />
@@ -276,7 +276,7 @@ export default function InventoryPage() {
           </button>
           <button
             onClick={() => setStatusFilter(statusFilter === "expiring" ? "all" : "expiring")}
-            className={`rounded-2xl px-1.5 py-2.5 text-center bg-amber-50 dark:bg-amber-500/10 ${statusFilter === "expiring" ? "ring-2 ring-amber-500" : ""}`}
+            className={`order-2 rounded-2xl px-1.5 py-2.5 text-center bg-amber-50 dark:bg-amber-500/10 ${statusFilter === "expiring" ? "ring-2 ring-amber-500" : ""}`}
           >
             <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white">
               <Clock className="h-3.5 w-3.5" />
@@ -287,7 +287,7 @@ export default function InventoryPage() {
           </button>
           <button
             onClick={() => setStatusFilter(statusFilter === "available" ? "all" : "available")}
-            className={`rounded-2xl px-1.5 py-2.5 text-center bg-emerald-50 dark:bg-emerald-500/10 ${statusFilter === "available" ? "ring-2 ring-emerald-500" : ""}`}
+            className={`order-1 rounded-2xl px-1.5 py-2.5 text-center bg-emerald-50 dark:bg-emerald-500/10 ${statusFilter === "available" ? "ring-2 ring-emerald-500" : ""}`}
           >
             <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white">
               <CheckCircle2 className="h-3.5 w-3.5" />

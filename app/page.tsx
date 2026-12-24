@@ -17,6 +17,7 @@ import {
   PackagePlus,
   UserPlus,
   ChevronLeft,
+  Crown,
   ArrowUp,
   ArrowDown,
 } from "lucide-react";
@@ -49,7 +50,7 @@ interface DashboardData {
   monthExpenses: number;
   weekSeries: DayPoint[];
   yesterdaySales: number;
-  topProducts: { name: string; qty: number }[];
+  topProducts: { name: string; qty: number; image: string | null }[];
 }
 
 export default function DashboardPage() {
@@ -125,7 +126,7 @@ export default function DashboardPage() {
       // بنود آخر ٣٠ يوم (الأكثر مبيعًا هذا الشهر)
       supabase
         .from("sale_items")
-        .select("product_name_snapshot, quantity, sales!inner(status, created_at)")
+        .select("product_name_snapshot, product_id, quantity, sales!inner(status, created_at)")
         .eq("sales.status", "completed")
         .gte("sales.created_at", thirtyDaysAgo.toISOString()),
       // المرتجعات (تتخصم من المبيعات والربح في يوم المرتجع)
@@ -155,7 +156,7 @@ export default function DashboardPage() {
       // بيفضل يعرض المبيعات بس بدل ما يقع.
       supabase
         .from("sale_return_items")
-        .select("product_name_snapshot, quantity, sale_returns!inner(created_at, sales!inner(status))")
+        .select("product_name_snapshot, product_id, quantity, sale_returns!inner(created_at, sales!inner(status))")
         .eq("sale_returns.sales.status", "completed")
         .gte("sale_returns.created_at", thirtyDaysAgo.toISOString())
         .then((r: any) => (r?.error ? { data: [] as any[] } : r)),
@@ -227,18 +228,37 @@ export default function DashboardPage() {
 
     // أكثر 3 منتجات مبيعًا في آخر ٣٠ يوم، والمرتجع بيتخصم (نفس منطق الموقع).
     // لو الاستعلام فشل نعرض القسم فاضي بدل ما نكسر الداشبورد.
-    const qtyByName = new Map<string, number>();
+    const qtyByName = new Map<string, { qty: number; productId: string | null }>();
+    const addQty = (name: string, qty: number, productId: string | null) => {
+      if (!name) return;
+      const cur = qtyByName.get(name) ?? { qty: 0, productId };
+      cur.qty += qty;
+      if (!cur.productId && productId) cur.productId = productId;
+      qtyByName.set(name, cur);
+    };
     for (const it of (weekItems ?? []) as any[]) {
-      const name = String(it.product_name_snapshot ?? "");
-      if (!name) continue;
-      qtyByName.set(name, (qtyByName.get(name) ?? 0) + Number(it.quantity));
+      addQty(String(it.product_name_snapshot ?? ""), Number(it.quantity), it.product_id ?? null);
     }
     for (const it of (returnItemsData ?? []) as any[]) {
-      const name = String(it.product_name_snapshot ?? "");
-      if (!name) continue;
-      qtyByName.set(name, (qtyByName.get(name) ?? 0) - Number(it.quantity));
+      addQty(String(it.product_name_snapshot ?? ""), -Number(it.quantity), it.product_id ?? null);
     }
-    const topProducts = Array.from(qtyByName, ([name, qty]) => ({ name, qty }))
+    // صورة المنتج: بالـid الأول، ولو مش موجود بالاسم (الكتالوج محمّل أصلاً فوق)
+    const imageById = new Map<string, string>();
+    const imageByName = new Map<string, string>();
+    for (const p of allProducts) {
+      if (p.image_url) {
+        imageById.set(p.id, p.image_url);
+        imageByName.set(p.name, p.image_url);
+      }
+    }
+    const topProducts = Array.from(qtyByName, ([name, v]) => ({
+      name,
+      qty: v.qty,
+      image:
+        (v.productId ? imageById.get(v.productId) : undefined) ??
+        imageByName.get(name) ??
+        null,
+    }))
       .filter((p) => p.qty > 0)
       .sort((a, b) => b.qty - a.qty)
       .slice(0, 3);
@@ -271,7 +291,27 @@ export default function DashboardPage() {
     data && data.yesterdaySales > 0
       ? ((data.todaySales - data.yesterdaySales) / data.yesterdaySales) * 100
       : null;
-  const topMax = data?.topProducts[0]?.qty ?? 0;
+  // مقاسات منصة التتويج: الأول أكبر واحد، والتاني والتالت أصغر منه
+  const podiumStyles = [
+    {
+      ring: "h-[92px] w-[92px] border-[3px] border-brand-600 dark:border-brand-400",
+      pod: "h-[112px] bg-gradient-to-b from-brand-500 to-brand-700",
+      rank: "text-2xl",
+      name: "text-[11px]",
+    },
+    {
+      ring: "h-16 w-16 border-2 border-brand-200 dark:border-brand-700",
+      pod: "h-[92px] bg-gradient-to-b from-brand-400 to-brand-600",
+      rank: "text-xl",
+      name: "text-[10px]",
+    },
+    {
+      ring: "h-16 w-16 border-2 border-brand-200 dark:border-brand-700",
+      pod: "h-[78px] bg-gradient-to-b from-brand-300 to-brand-500",
+      rank: "text-xl",
+      name: "text-[10px]",
+    },
+  ];
 
   return (
     <div className="min-w-0">
@@ -503,24 +543,53 @@ export default function DashboardPage() {
                 <h2 className="mb-3 text-sm font-bold text-gray-900 dark:text-gray-100">
                   {t("section_top_products")}
                 </h2>
-                <ul className="space-y-3">
-                  {data.topProducts.map((p) => (
-                    <li key={p.name}>
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="min-w-0 truncate font-semibold text-gray-800 dark:text-gray-200">{p.name}</span>
-                        <span className="shrink-0 text-gray-500 dark:text-gray-400">
-                          {p.qty.toLocaleString(locale, { maximumFractionDigits: 2 })} {t("units_suffix")}
-                        </span>
-                      </div>
-                      <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                {/* منصة التتويج: الأول في النص وأكبر وعليه تاج، التاني على يمينه، التالت على شماله.
+                    dir=ltr مثبّت عشان الترتيب الهندسي يفضل نفسه في العربي والإنجليزي. */}
+                <div dir="ltr" className="mx-auto flex max-w-[420px] items-end justify-center gap-1.5">
+                  {[2, 0, 1].map((slot) => {
+                    const p = data.topProducts[slot];
+                    if (!p) return <div key={`gap-${slot}`} className="min-w-0 flex-1" />;
+                    const st = podiumStyles[slot];
+                    return (
+                      <div key={p.name} className="flex min-w-0 flex-1 flex-col items-center justify-end">
+                        {slot === 0 ? (
+                          <Crown className="mb-1 h-4 w-4 text-brand-600 dark:text-brand-400" />
+                        ) : (
+                          <span className="mb-1 block h-4 w-4" />
+                        )}
                         <div
-                          className="h-full rounded-full bg-brand-600 dark:bg-brand-500"
-                          style={{ width: `${topMax > 0 ? Math.max(6, (p.qty / topMax) * 100) : 0}%` }}
-                        />
+                          className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm dark:bg-gray-800 ${st.ring}`}
+                        >
+                          {p.image ? (
+                            <img
+                              src={p.image}
+                              alt={p.name}
+                              className="h-full w-full object-contain p-1.5"
+                            />
+                          ) : (
+                            <Package className="h-5 w-5 text-gray-300 dark:text-gray-600" />
+                          )}
+                        </div>
+                        <div
+                          className={`mt-2 flex w-full flex-col items-center rounded-t-xl px-1 pb-2 pt-1.5 text-white ${st.pod}`}
+                        >
+                          <span className={`font-black leading-none ${st.rank}`}>
+                            {(slot + 1).toLocaleString(locale)}
+                          </span>
+                          <span
+                            className={`mt-1 h-7 w-full overflow-hidden text-center font-extrabold leading-tight ${st.name}`}
+                          >
+                            {p.name}
+                          </span>
+                          <span className="mt-0.5 text-[10px] font-bold text-white/85">
+                            {p.qty.toLocaleString(locale, { maximumFractionDigits: 2 })}{" "}
+                            {t("units_suffix")}
+                          </span>
+                        </div>
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    );
+                  })}
+                </div>
               </section>
             )}
 

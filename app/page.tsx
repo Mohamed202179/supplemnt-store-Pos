@@ -17,7 +17,6 @@ import {
   PackagePlus,
   UserPlus,
   ChevronLeft,
-  Crown,
   ArrowUp,
   ArrowDown,
 } from "lucide-react";
@@ -28,6 +27,7 @@ import { fetchProductCosts } from "@/lib/ownerCosts";
 import { fetchMonthProfit } from "@/lib/monthProfit";
 import { formatEGP, formatDate, Product, Sale } from "@/lib/types";
 import { useLanguage } from "@/components/LanguageProvider";
+import Podium from "@/components/Podium";
 import { useRole } from "@/components/RoleProvider";
 import dynamic from "next/dynamic";
 import type { DayPoint } from "@/components/SalesChart";
@@ -51,7 +51,6 @@ interface DashboardData {
   weekSeries: DayPoint[];
   yesterdaySales: number;
   topProducts: { name: string; qty: number; image: string | null }[];
-  topCustomers: { name: string; total: number; invoices: number }[];
 }
 
 export default function DashboardPage() {
@@ -106,11 +105,9 @@ export default function DashboardPage() {
       { data: weekProfitData },
       { data: returnsProfitData },
       { data: returnItemsData },
-      { data: monthCustomerSales },
-      { data: monthCustomerReturns },
     ] = await Promise.all([
       (supabase as any).from("products").select(PRODUCT_COLS).eq("is_active", true),
-      supabase.from("customers").select("id, name, current_debt"),
+      supabase.from("customers").select("current_debt"),
       (supabase as any)
         .from("sales")
         .select(`${SALE_COLS}, customers(name)`)
@@ -154,19 +151,6 @@ export default function DashboardPage() {
             .eq("sale_status", "completed")
             .gte("created_at", (startOfMonth < sevenDaysAgo ? startOfMonth : sevenDaysAgo).toISOString())
         : Promise.resolve({ data: [] as any[] }),
-      // فواتير آخر ٣٠ يوم لأكثر العملاء شراءً (اسم العميل وصافي فواتيره)
-      supabase
-        .from("sales")
-        .select("customer_id, customer_name_snapshot, total, created_at")
-        .eq("status", "completed")
-        .gte("created_at", thirtyDaysAgo.toISOString()),
-      // مرتجعات آخر ٣٠ يوم مربوطة بالعميل (بتتخصم من صافي شرائه)
-      supabase
-        .from("sale_returns")
-        .select("net_value, created_at, sales!inner(status, customer_id)")
-        .eq("sales.status", "completed")
-        .gte("created_at", thirtyDaysAgo.toISOString())
-        .then((r: any) => (r?.error ? { data: [] as any[] } : r)),
       // الكميات المرتجعة آخر ٣٠ يوم (بتتخصم من الأكثر مبيعًا — نفس حساب الموقع).
       // لو الجدول مش موجود في قاعدة البراند، الطلب بيرجع خطأ والنتيجة فاضية، فالقسم
       // بيفضل يعرض المبيعات بس بدل ما يقع.
@@ -279,37 +263,6 @@ export default function DashboardPage() {
       .sort((a, b) => b.qty - a.qty)
       .slice(0, 3);
 
-    // أكثر 3 عملاء شراءً في آخر ٣٠ يوم: صافي المدفوع لكل عميل مسجّل (بعد خصم مرتجعه).
-    // العملاء النقديين (بدون حساب) مستثنين لأن مفيش اسم يترتب عليه.
-    const custNameById = new Map<string, string>();
-    for (const c of (customers ?? []) as any[]) {
-      if (c?.id) custNameById.set(String(c.id), String(c.name ?? ""));
-    }
-    const custAgg = new Map<string, { name: string; total: number; invoices: number }>();
-    for (const row of (monthCustomerSales ?? []) as any[]) {
-      const id = row.customer_id ? String(row.customer_id) : "";
-      if (!id) continue;
-      const cur = custAgg.get(id) ?? {
-        name: custNameById.get(id) || String(row.customer_name_snapshot ?? "") || "—",
-        total: 0,
-        invoices: 0,
-      };
-      cur.total += Number(row.total);
-      cur.invoices += 1;
-      custAgg.set(id, cur);
-    }
-    for (const row of (monthCustomerReturns ?? []) as any[]) {
-      const rel = Array.isArray(row.sales) ? row.sales[0] : row.sales;
-      const id = rel?.customer_id ? String(rel.customer_id) : "";
-      if (!id) continue;
-      const cur = custAgg.get(id);
-      if (!cur) continue;
-      cur.total -= Number(row.net_value);
-    }
-    const topCustomers = Array.from(custAgg.values())
-      .filter((c) => c.total > 0)
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 3);
     const yesterdaySales = weekSeries[5]?.sales ?? 0;
 
     setData({
@@ -325,7 +278,6 @@ export default function DashboardPage() {
       weekSeries,
       yesterdaySales,
       topProducts,
-      topCustomers,
     });
     setLoading(false);
   }
@@ -564,41 +516,21 @@ export default function DashboardPage() {
               </section>
             )}
 
-            {/* الأكثر مبيعًا + أكثر العملاء شراءً (للمالك) — جنب بعض على الشاشات الكبيرة */}
-            {isOwner && (data.topProducts.length > 0 || data.topCustomers.length > 0) && (
-            <div className="grid min-w-0 gap-2 sm:gap-3 md:grid-cols-2">
-              {data.topProducts.length > 0 && (
-                <section className="min-w-0 rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900 sm:p-4">
-                  <h2 className="mb-3 text-sm font-bold text-gray-900 dark:text-gray-100">
-                    {t("section_top_products")}
-                  </h2>
-                  <Podium
-                    locale={locale}
-                    items={data.topProducts.map((p) => ({
-                      name: p.name,
-                      value: `${p.qty.toLocaleString(locale, { maximumFractionDigits: 2 })} ${t("units_suffix")}`,
-                      image: p.image,
-                    }))}
-                  />
-                </section>
-              )}
-
-              {data.topCustomers.length > 0 && (
-                <section className="min-w-0 rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900 sm:p-4">
-                  <h2 className="mb-3 text-sm font-bold text-gray-900 dark:text-gray-100">
-                    {t("section_top_customers")}
-                  </h2>
-                  <Podium
-                    locale={locale}
-                    items={data.topCustomers.map((c) => ({
-                      name: c.name,
-                      value: formatEGP(c.total, lang),
-                      image: null,
-                    }))}
-                  />
-                </section>
-              )}
-            </div>
+            {/* الأكثر مبيعًا (للمالك) */}
+            {isOwner && data.topProducts.length > 0 && (
+              <section className="min-w-0 rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900 sm:p-4">
+                <h2 className="mb-3 text-sm font-bold text-gray-900 dark:text-gray-100">
+                  {t("section_top_products")}
+                </h2>
+                <Podium
+                  locale={locale}
+                  items={data.topProducts.map((p) => ({
+                    name: p.name,
+                    value: `${p.qty.toLocaleString(locale, { maximumFractionDigits: 2 })} ${t("units_suffix")}`,
+                    image: p.image,
+                  }))}
+                />
+              </section>
             )}
 
             <section className="min-w-0 rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900 sm:p-4">
@@ -726,98 +658,5 @@ function IconStatCard({
         </p>
       )}
     </Link>
-  );
-}
-
-// منصة التتويج (شكل موحّد لكارت الأكثر مبيعًا وكارت أكثر العملاء شراءً):
-// الأول في النص وأكبر وعليه تاج، التاني على يمينه، التالت على شماله.
-// dir=ltr مثبّت عشان الترتيب الهندسي يفضل نفسه في العربي والإنجليزي.
-const PODIUM_STYLES = [
-  {
-    ring: "h-[92px] w-[92px] border-[3px] border-brand-600 dark:border-brand-400",
-    pod: "h-[112px] bg-gradient-to-b from-brand-500 to-brand-700",
-    rank: "text-2xl",
-    name: "text-[11px]",
-    avatar: "text-2xl",
-  },
-  {
-    ring: "h-16 w-16 border-2 border-brand-200 dark:border-brand-700",
-    pod: "h-[92px] bg-gradient-to-b from-brand-400 to-brand-600",
-    rank: "text-xl",
-    name: "text-[10px]",
-    avatar: "text-lg",
-  },
-  {
-    ring: "h-16 w-16 border-2 border-brand-200 dark:border-brand-700",
-    pod: "h-[78px] bg-gradient-to-b from-brand-300 to-brand-500",
-    rank: "text-xl",
-    name: "text-[10px]",
-    avatar: "text-lg",
-  },
-];
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "؟";
-  if (parts.length === 1) return parts[0].slice(0, 2);
-  return `${parts[0][0]}${parts[1][0]}`;
-}
-
-function Podium({
-  items,
-  locale,
-}: {
-  items: { name: string; value: string; image: string | null }[];
-  locale: string;
-}) {
-  return (
-    <div dir="ltr" className="mx-auto flex max-w-[420px] items-end justify-center gap-1.5">
-      {[2, 0, 1].map((slot) => {
-        const p = items[slot];
-        if (!p) return <div key={`gap-${slot}`} className="min-w-0 flex-1" />;
-        const st = PODIUM_STYLES[slot];
-        return (
-          <div key={p.name} className="flex min-w-0 flex-1 flex-col items-center justify-end">
-            {slot === 0 ? (
-              <Crown className="mb-1 h-4 w-4 text-brand-600 dark:text-brand-400" />
-            ) : (
-              <span className="mb-1 block h-4 w-4" />
-            )}
-            <div
-              className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm dark:bg-gray-800 ${st.ring}`}
-            >
-              {p.image ? (
-                <img
-                  src={p.image}
-                  alt={p.name}
-                  className="h-full w-full object-contain p-1.5"
-                />
-              ) : (
-                <span
-                  className={`select-none font-black text-brand-600 dark:text-brand-300 ${st.avatar}`}
-                >
-                  {initials(p.name)}
-                </span>
-              )}
-            </div>
-            <div
-              className={`mt-2 flex w-full flex-col items-center rounded-t-xl px-1 pb-2 pt-1.5 text-white ${st.pod}`}
-            >
-              <span className={`font-black leading-none ${st.rank}`}>
-                {(slot + 1).toLocaleString(locale)}
-              </span>
-              <span
-                className={`mt-1 h-7 w-full overflow-hidden text-center font-extrabold leading-tight ${st.name}`}
-              >
-                {p.name}
-              </span>
-              <span className="mt-0.5 w-full truncate text-center text-[10px] font-bold text-white/85">
-                {p.value}
-              </span>
-            </div>
-          </div>
-        );
-      })}
-    </div>
   );
 }

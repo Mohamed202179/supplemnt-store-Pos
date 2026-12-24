@@ -11,18 +11,24 @@ import PageHeader from "@/components/PageHeader";
 import PaymentMethodPicker from "@/components/PaymentMethodPicker";
 import AddDebtForm from "@/components/AddDebtForm";
 import { useRole } from "@/components/RoleProvider";
+import Podium from "@/components/Podium";
+import { fetchTopCustomers, TopCustomer } from "@/lib/topCustomers";
+import { useLanguage } from "@/components/LanguageProvider";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { waLink } from "@/lib/whatsapp";
 
 export default function CustomersPage() {
   const router = useRouter();
   const { isOwner } = useRole();
+  const { t, lang } = useLanguage();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showDebtForm, setShowDebtForm] = useState(false); // إضافة مديونية من غير بيع (للمالك)
+  // أكثر ٣ عملاء شراءً في آخر ٣٠ يوم (للمالك)
+  const [topCustomers, setTopCustomers] = useState<TopCustomer[]>([]);
 
   // add form
   const [showForm, setShowForm] = useState(false);
@@ -58,6 +64,10 @@ export default function CustomersPage() {
     const { data } = await supabase.from("customers").select("*").order("name");
     setCustomers((data ?? []) as Customer[]);
     setLoading(false);
+    // منصة التتويج (للمالك): أكثر العملاء شراءً في آخر ٣٠ يوم من مبيعات الكاشير
+    fetchTopCustomers(30, 3)
+      .then(setTopCustomers)
+      .catch(() => setTopCustomers([]));
   }
 
   async function addCustomer(e: React.FormEvent) {
@@ -202,6 +212,23 @@ export default function CustomersPage() {
       />
 
       <div className="space-y-3 p-4">
+        {/* أكثر العملاء شراءً (للمالك) — أول حاجة في الصفحة */}
+        {isOwner && topCustomers.length > 0 && (
+          <section className="min-w-0 rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900 sm:p-4">
+            <h2 className="mb-3 text-sm font-bold text-gray-900 dark:text-gray-100">
+              {t("section_top_customers")}
+            </h2>
+            <Podium
+              locale={lang === "ar" ? "ar-EG" : "en-US"}
+              items={topCustomers.map((c) => ({
+                name: c.name,
+                value: formatEGP(c.total, lang),
+                image: null,
+              }))}
+            />
+          </section>
+        )}
+
         {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</div>}
         {notice && (
           <div className="rounded-xl bg-emerald-50 p-3 text-center text-sm font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">

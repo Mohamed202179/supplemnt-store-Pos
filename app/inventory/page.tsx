@@ -18,6 +18,7 @@ import {
   ChevronUp,
   ChevronDown,
   Package,
+  PackageX,
   CheckCircle2,
   Clock,
   AlertCircle,
@@ -42,11 +43,12 @@ function isExpiringSoon(p: Product): boolean {
   return d !== null && d <= EXPIRING_DAYS && Number(p.current_stock) > 0;
 }
 
-type Status = "available" | "expiring" | "low";
+type Status = "available" | "expiring" | "low" | "out";
 
 function statusOf(p: Product): Status {
-  const s = getStockStatus(p);
-  if (s === "low" || s === "out") return "low";
+  // مخزون صفر = حالة لوحدها «انتهى من المخزون»، ومش بتتحسب «مخزون منخفض».
+  if (Number(p.current_stock) <= 0) return "out";
+  if (getStockStatus(p) === "low") return "low";
   if (isExpiringSoon(p)) return "expiring";
   return "available";
 }
@@ -67,7 +69,7 @@ export default function InventoryPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "low" | "expiring" | "available">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "low" | "expiring" | "available" | "out">("all");
   const [category, setCategory] = useState<string>("all");
   const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -105,6 +107,7 @@ export default function InventoryPage() {
     if (statusFilter === "all") return true;
     if (statusFilter === "expiring") return isExpiringSoon(p);
     if (statusFilter === "low") return statusOf(p) === "low";
+    if (statusFilter === "out") return statusOf(p) === "out";
     return statusOf(p) === "available";
   }
 
@@ -117,13 +120,15 @@ export default function InventoryPage() {
     let low = 0;
     let expiring = 0;
     let available = 0;
+    let out = 0;
     for (const p of products) {
       const s = statusOf(p);
-      if (s === "low") low++;
+      if (s === "out") out++;
+      else if (s === "low") low++;
       else if (s === "expiring") expiring++;
       else available++;
     }
-    return { low, expiring, available, total: products.length };
+    return { low, expiring, available, out, total: products.length };
   }, [products]);
 
   const totalValue = useMemo(
@@ -176,6 +181,8 @@ export default function InventoryPage() {
   const isEmpty = standaloneProducts.length === 0 && visibleGroups.length === 0;
 
   function statusPill(s: Status) {
+    if (s === "out")
+      return { label: "انتهى من المخزون", cls: "bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-300", Icon: PackageX };
     if (s === "low")
       return { label: "مخزون منخفض", cls: "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300", Icon: AlertCircle };
     if (s === "expiring")
@@ -208,9 +215,9 @@ export default function InventoryPage() {
               className="relative flex h-10 w-10 items-center justify-center rounded-full text-gray-700 dark:text-gray-200"
             >
               <Bell className="h-5 w-5" />
-              {statusCounts.low > 0 && (
+              {statusCounts.low + statusCounts.out > 0 && (
                 <span className="absolute -top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                  {statusCounts.low}
+                  {statusCounts.low + statusCounts.out}
                 </span>
               )}
             </Link>
@@ -327,6 +334,7 @@ export default function InventoryPage() {
               ["available", "متوفر"],
               ["expiring", "قريب الانتهاء"],
               ["low", "مخزون منخفض"],
+              ["out", "انتهى من المخزون"],
             ] as const).map(([key, label]) => (
               <button
                 key={key}
@@ -377,7 +385,9 @@ export default function InventoryPage() {
               const expanded = expandedGroups.has(group.id);
               const totalStock = variants.reduce((sum, v) => sum + v.current_stock, 0);
               const groupValue = variants.reduce((sum, v) => sum + v.current_stock * v.purchase_price, 0);
-              const worst: Status = variants.some((v) => statusOf(v) === "low")
+              const worst: Status = variants.some((v) => statusOf(v) === "out")
+                ? "out"
+                : variants.some((v) => statusOf(v) === "low")
                 ? "low"
                 : variants.some((v) => statusOf(v) === "expiring")
                 ? "expiring"

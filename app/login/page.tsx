@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { takePostLogin } from "@/lib/navState";
 import { supabase } from "@/lib/supabase/client";
 import { brand } from "@/lib/brand";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -33,7 +34,7 @@ export default function LoginPage() {
       setError(t("login_error_invalid"));
       return;
     }
-    router.replace("/");
+    router.replace(takePostLogin() ?? "/");
     router.refresh();
   }
   async function handleForgotPassword() {

@@ -307,7 +307,7 @@ export default function WholesaleCustomerPage() {
   if (!supported) {
     return (
       <div>
-        <PageHeader showBack title={t("wholesale_title")} />
+        <PageHeader showBack fallbackHref="/wholesale" title={t("wholesale_title")} />
         <p className="p-6 text-center text-sm text-gray-400 dark:text-gray-500">
           الشاشة دي بتشتغل على النسخة الجديدة من قاعدة البيانات.
         </p>
@@ -319,6 +319,7 @@ export default function WholesaleCustomerPage() {
     <div className="pb-10">
       <PageHeader
         showBack
+        fallbackHref={"/wholesale"}
         title={customer?.name ?? t("wholesale_title")}
         action={
           <Link

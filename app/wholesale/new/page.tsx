@@ -161,7 +161,7 @@ export default function NewWholesalePage() {
   if (!supported) {
     return (
       <div>
-        <PageHeader showBack title={t("wholesale_new")} />
+        <PageHeader showBack fallbackHref="/wholesale" title={t("wholesale_new")} />
         <p className="p-6 text-center text-sm text-gray-400 dark:text-gray-500">
           الشاشة دي بتشتغل على النسخة الجديدة من قاعدة البيانات.
         </p>
@@ -171,7 +171,7 @@ export default function NewWholesalePage() {
 
   return (
     <div className="pb-28">
-      <PageHeader showBack title={t("wholesale_new")} />
+      <PageHeader showBack fallbackHref="/wholesale" title={t("wholesale_new")} />
 
       {step === "customer" && (
         <div className="space-y-3 p-4">

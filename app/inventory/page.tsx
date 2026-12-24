@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
 import { PRODUCT_COLS } from "@/lib/cols";
 import { withProductCosts } from "@/lib/ownerCosts";
 import { formatEGP, getStockStatus, Product, ProductGroup } from "@/lib/types";
 import { useRole } from "@/components/RoleProvider";
+import { loadState, saveState } from "@/lib/navState";
 import {
   Bell,
   Plus,
@@ -30,6 +31,18 @@ import {
   Tag,
   History,
 } from "lucide-react";
+
+// حالة شاشة المخزون (فلتر/بحث/قسم/مجموعات مفتوحة/سكرول) بتتحفظ عشان
+// الرجوع من تفاصيل منتج يرجّعك لنفس المكان مش لقائمة من الأول.
+const LIST_KEY = "pos:inventory:list";
+
+type SavedList = {
+  search: string;
+  statusFilter: "all" | "low" | "expiring" | "available" | "out" | "expired";
+  category: string;
+  expanded: string[];
+  scroll: number;
+};
 
 // مدة "قريب الانتهاء" على شاشة المخزون: ٩٠ يوم
 const EXPIRING_DAYS = 90;
@@ -77,12 +90,54 @@ export default function InventoryPage() {
   const { isOwner } = useRole(); // الكاشير مايشوفش أي أسعار شراء / تكلفة
   const [products, setProducts] = useState<Product[]>([]);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "low" | "expiring" | "available" | "out" | "expired">("all");
-  const [category, setCategory] = useState<string>("all");
+  const savedList = useRef<SavedList | null>(loadState<SavedList>(LIST_KEY)).current;
+  const [search, setSearch] = useState(savedList?.search ?? "");
+  const [statusFilter, setStatusFilter] = useState<"all" | "low" | "expiring" | "available" | "out" | "expired">(
+    savedList?.statusFilter ?? "all"
+  );
+  const [category, setCategory] = useState<string>(savedList?.category ?? "all");
   const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(savedList?.expanded ?? []));
+  const scrollRef = useRef(savedList?.scroll ?? 0);
+  const scrollRestored = useRef(false);
+
+  function persistList() {
+    saveState(LIST_KEY, {
+      search,
+      statusFilter,
+      category,
+      expanded: Array.from(expandedGroups),
+      scroll: scrollRef.current,
+    });
+  }
+
+  useEffect(() => {
+    persistList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, statusFilter, category, expandedGroups]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      scrollRef.current = window.scrollY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      persistList();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, statusFilter, category, expandedGroups]);
+
+  // رجوع السكرول بعد ما البيانات تتحمّل
+  useEffect(() => {
+    if (loading || scrollRestored.current) return;
+    scrollRestored.current = true;
+    const top = scrollRef.current;
+    if (top > 0) {
+      requestAnimationFrame(() => window.scrollTo({ top, behavior: "instant" as ScrollBehavior }));
+    }
+  }, [loading]);
 
   useEffect(() => {
     load();

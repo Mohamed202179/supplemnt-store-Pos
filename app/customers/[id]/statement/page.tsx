@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/navState";
 import { supabase } from "@/lib/supabase/client";
 import { brand } from "@/lib/brand";
 import { Customer, formatEGP, paymentMethodLabel } from "@/lib/types";
@@ -329,7 +330,7 @@ export default function CustomerStatementPage({ params }: { params: { id: string
         <header className="sticky top-0 z-30 bg-gradient-to-br from-[rgb(var(--brand-dark))] via-brand-600 to-brand-500 px-4 pb-5 pt-4 text-white shadow-md">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => router.back()}
+              onClick={() => goBack(router, `/customers/${params.id}`)}
               className="-me-1 shrink-0 rounded-lg p-1.5 text-white/80 active:bg-white/10"
               aria-label="رجوع"
             >

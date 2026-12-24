@@ -48,7 +48,7 @@ export default function DebtsPage() {
 
   return (
     <div>
-      <PageHeader showBack title="المديونيات" />
+      <PageHeader showBack fallbackHref="/more" title="المديونيات" />
 
       <div className="space-y-3 p-4">
         <div className="rounded-2xl bg-red-50 p-4">

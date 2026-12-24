@@ -271,7 +271,7 @@ function CategoriesPageContent() {
 
   return (
     <div>
-      <PageHeader showBack title="التصنيفات" />
+      <PageHeader showBack fallbackHref="/more" title="التصنيفات" />
 
       <div className="space-y-3 p-4">
         {error && (

@@ -123,6 +123,7 @@ function SuppliersPageContent() {
     <div>
       <PageHeader
         showBack
+        fallbackHref={"/more"}
         title="الموردين"
         action={
           <button

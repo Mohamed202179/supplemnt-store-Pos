@@ -187,6 +187,7 @@ function StaffPageContent() {
     <div>
       <PageHeader
         showBack
+        fallbackHref={"/more"}
         title="الموظفين"
         action={
           <button

@@ -11,6 +11,7 @@ import PageHeader from "@/components/PageHeader";
 import PaymentMethodPicker from "@/components/PaymentMethodPicker";
 import AddDebtForm from "@/components/AddDebtForm";
 import { useRole } from "@/components/RoleProvider";
+import { loadState, saveState, usePersistedScroll } from "@/lib/navState";
 import Podium from "@/components/Podium";
 import { fetchTopCustomers, TopCustomer } from "@/lib/topCustomers";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -22,8 +23,13 @@ export default function CustomersPage() {
   const { isOwner } = useRole();
   const { t, lang } = useLanguage();
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => loadState<{ search?: string }>("pos:customers:list")?.search ?? "");
   const [loading, setLoading] = useState(true);
+  // البحث ومكان السكرول بيفضلوا لما ترجع من صفحة عميل
+  useEffect(() => {
+    saveState("pos:customers:list", { search });
+  }, [search]);
+  usePersistedScroll("pos:customers:list", !loading);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showDebtForm, setShowDebtForm] = useState(false); // إضافة مديونية من غير بيع (للمالك)

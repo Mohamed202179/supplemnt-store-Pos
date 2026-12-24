@@ -112,7 +112,7 @@ function SupplierDetailPageContent({ params }: { params: { id: string } }) {
 
   return (
     <div>
-      <PageHeader showBack title={supplier.name} />
+      <PageHeader showBack fallbackHref="/suppliers" title={supplier.name} />
 
       <div className="space-y-4 p-4">
         <div className="rounded-2xl bg-white dark:bg-gray-900 p-4 shadow-sm">
@@ -212,7 +212,7 @@ function SupplierDetailPageContent({ params }: { params: { id: string } }) {
             <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {purchases.map((p) => (
                 <li key={p.id} className="py-2 text-sm">
-                  <a href={`/purchases/${p.id}`} className="block">
+                  <Link href={`/purchases/${p.id}`} className="block">
                     <div className="flex items-center justify-between">
                       <span className="text-gray-500 dark:text-gray-400 dark:text-gray-500">
                         {formatDate(p.created_at)}{" "}
@@ -223,7 +223,7 @@ function SupplierDetailPageContent({ params }: { params: { id: string } }) {
                     <p className="text-xs text-gray-400 dark:text-gray-500">
                       مدفوع {formatEGP(p.paid_amount)} · متبقي {formatEGP(p.remaining_amount)}
                     </p>
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>

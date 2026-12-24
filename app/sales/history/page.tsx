@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { goBack, loadState, saveState, usePersistedScroll } from "@/lib/navState";
 import { supabase } from "@/lib/supabase/client";
 import { SALE_COLS } from "@/lib/cols";
 import { brand } from "@/lib/brand";
@@ -76,14 +77,27 @@ export default function SalesHistoryPage() {
   const isDark = resolvedTheme === "dark";
 
   const [sales, setSales] = useState<SaleRow[]>([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const savedHistory = loadState<{
+    search: string;
+    statusFilter: StatusFilter;
+    sortOrder: SortOrder;
+    dateFrom: string;
+    dateTo: string;
+  }>("pos:sales-history:list");
+  const [search, setSearch] = useState(savedHistory?.search ?? "");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(savedHistory?.statusFilter ?? "all");
+  const [sortOrder, setSortOrder] = useState<SortOrder>(savedHistory?.sortOrder ?? "newest");
   const [showFilters, setShowFilters] = useState(false);
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom, setDateFrom] = useState(savedHistory?.dateFrom ?? "");
+  const [dateTo, setDateTo] = useState(savedHistory?.dateTo ?? "");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+
+  // الفلاتر ومكان السكرول بيفضلوا لما ترجع من فاتورة
+  useEffect(() => {
+    saveState("pos:sales-history:list", { search, statusFilter, sortOrder, dateFrom, dateTo });
+  }, [search, statusFilter, sortOrder, dateFrom, dateTo]);
+  usePersistedScroll("pos:sales-history:list", !loading);
 
   useEffect(() => {
     load();
@@ -158,7 +172,7 @@ export default function SalesHistoryPage() {
       <header className="sticky top-0 z-30 bg-gradient-to-br from-[rgb(var(--brand-dark))] via-brand-600 to-brand-500 px-4 pb-5 pt-4 text-white shadow-md">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.back()}
+            onClick={() => goBack(router, "/sales")}
             className="-me-1 shrink-0 rounded-lg p-1.5 text-white/80 active:bg-white/10"
             aria-label="رجوع"
           >

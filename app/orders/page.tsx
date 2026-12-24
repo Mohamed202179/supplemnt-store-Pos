@@ -8,6 +8,7 @@
 // مالك فقط (OwnerGate + الدوال نفسها بتتحقق من platform.is_owner).
 // ============================================================
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { loadState, saveState, usePersistedScroll } from "@/lib/navState";
 import Link from "next/link";
 import { ops, opError } from "@/lib/ops";
 import { formatEGP, formatDateTime } from "@/lib/types";
@@ -78,7 +79,7 @@ const btnBase = "rounded-xl px-3 py-2 text-xs font-bold active:opacity-80 disabl
 function OrdersPageContent() {
   const { t, lang } = useLanguage();
   const [orders, setOrders] = useState<WebOrder[]>([]);
-  const [filter, setFilter] = useState<OrderState | "">("");
+  const [filter, setFilter] = useState<OrderState | "">(() => loadState<{ filter?: OrderState | "" }>("pos:orders:list")?.filter ?? "");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -86,6 +87,12 @@ function OrdersPageContent() {
   const [referenceFor, setReferenceFor] = useState("");
   const [reference, setReference] = useState("");
   const [cancelTarget, setCancelTarget] = useState<WebOrder | null>(null);
+
+  // فلتر الطلبات ومكان السكرول بيفضلوا زي ما هما لما ترجع من تفاصيل طلب
+  useEffect(() => {
+    saveState("pos:orders:list", { filter });
+  }, [filter]);
+  usePersistedScroll("pos:orders:list", !loading);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -148,6 +155,8 @@ function OrdersPageContent() {
   return (
     <div>
       <PageHeader
+        showBack
+        fallbackHref="/more"
         title={t("orders_title")}
         action={
           <button

@@ -208,7 +208,7 @@ function ClosingPageContent() {
 
   return (
     <div>
-      <PageHeader showBack title="إقفال اليوم" />
+      <PageHeader showBack fallbackHref="/more" title="إقفال اليوم" />
       <div className="space-y-3 p-4">
         <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300">
           تاريخ الإقفال

@@ -78,6 +78,7 @@ function ExpensesPageContent() {
     <div>
       <PageHeader
         showBack
+        fallbackHref={"/more"}
         title="المصروفات"
         action={
           <button

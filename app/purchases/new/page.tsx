@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/navState";
 import { supabase } from "@/lib/supabase/client";
 import { PRODUCT_COLS } from "@/lib/cols";
 import { withProductCosts } from "@/lib/ownerCosts";
@@ -190,7 +191,7 @@ function NewPurchasePageContent() {
           paid,
         });
         setCompleting(false);
-        router.push("/purchases");
+        router.replace("/purchases");
         router.refresh();
       } catch (e) {
         setCompleting(false);
@@ -260,7 +261,7 @@ function NewPurchasePageContent() {
     }
 
     setCompleting(false);
-    router.push("/purchases");
+    router.replace("/purchases");
     router.refresh();
   }
 
@@ -269,7 +270,7 @@ function NewPurchasePageContent() {
       <div className="sticky top-0 z-30 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3">
         <div className="flex items-center gap-1">
           <button
-            onClick={() => router.back()}
+            onClick={() => goBack(router, "/purchases")}
             className="-mr-1 shrink-0 rounded-lg p-1.5 text-gray-500 active:bg-gray-100 dark:text-gray-400 dark:active:bg-gray-800"
             aria-label="رجوع"
           >

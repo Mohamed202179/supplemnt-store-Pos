@@ -72,7 +72,7 @@ function ProfitPageContent() {
 
   return (
     <div>
-      <PageHeader showBack title="صافي ربح الشهر" />
+      <PageHeader showBack fallbackHref="/reports" title="صافي ربح الشهر" />
 
       <div className="space-y-4 p-4">
         {/* اختيار الشهر */}

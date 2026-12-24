@@ -283,7 +283,7 @@ function BundleEditor() {
   if (loading) {
     return (
       <div>
-        <PageHeader showBack title={isNew ? "باكدج جديد" : "الباكدج"} />
+        <PageHeader showBack fallbackHref="/bundles" title={isNew ? "باكدج جديد" : "الباكدج"} />
         <p className="py-10 text-center text-sm text-gray-400 dark:text-gray-500">جارِ التحميل...</p>
       </div>
     );
@@ -292,7 +292,7 @@ function BundleEditor() {
   if (!bundle) {
     return (
       <div>
-        <PageHeader showBack title="الباكدج" />
+        <PageHeader showBack fallbackHref="/bundles" title="الباكدج" />
         <div className="p-4">
           <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err || "الباكدج مش موجود"}</p>
           <Link href="/bundles" className="mt-3 inline-block text-sm font-bold text-brand-700 dark:text-brand-300">
@@ -307,6 +307,7 @@ function BundleEditor() {
     <div>
       <PageHeader
         showBack
+        fallbackHref={"/bundles"}
         title={isNew ? "باكدج جديد" : bundleTitle(bundle)}
         action={
           <button

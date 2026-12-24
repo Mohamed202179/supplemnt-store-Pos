@@ -277,7 +277,7 @@ function ReportsPageContent() {
 
   return (
     <div>
-      <PageHeader showBack title="التقارير" />
+      <PageHeader showBack fallbackHref="/more" title="التقارير" />
 
       <div className="space-y-4 p-4">
         <div className="flex gap-2 overflow-x-auto pb-1">

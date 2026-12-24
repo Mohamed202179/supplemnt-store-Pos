@@ -16,12 +16,13 @@ import { Camera } from "lucide-react";
 interface Props {
   initial?: Product;
   presetGroupId?: string;
+  afterSaveHref?: string;
   onSaved?: () => void;
 }
 
 type GroupMode = "none" | "existing" | "new";
 
-export default function ProductForm({ initial, presetGroupId, onSaved }: Props) {
+export default function ProductForm({ initial, presetGroupId, onSaved, afterSaveHref }: Props) {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
@@ -302,7 +303,7 @@ export default function ProductForm({ initial, presetGroupId, onSaved }: Props) 
     }
 
     if (onSaved) onSaved();
-    else router.push("/products");
+    else router.replace(afterSaveHref ?? "/products");
     router.refresh();
   }
 

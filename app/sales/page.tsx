@@ -269,7 +269,7 @@ export default function SalesPage() {
           paymentMethod: paid > 0 ? paymentMethod : null,
         });
         setCompleting(false);
-        router.push("/");
+        router.replace("/");
         router.refresh();
       } catch (e) {
         setCompleting(false);
@@ -353,7 +353,7 @@ export default function SalesPage() {
     }
 
     setCompleting(false);
-    router.push("/");
+    router.replace("/");
     router.refresh();
   }
 

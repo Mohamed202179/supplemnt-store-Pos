@@ -279,8 +279,8 @@ function ProductsPageContent() {
   return (
     <div>
       <PageHeader
-        showBack
-        onBack={viewCategoryId ? () => router.back() : undefined}
+        showBack={viewCategoryId !== null}
+        fallbackHref="/products"
         title={viewCategoryId === null ? "المنتجات" : currentCategoryName}
         action={
           <Link
@@ -531,7 +531,7 @@ function ProductsPageContent() {
                           ))}
 
                           <Link
-                            href={`/products/new?group=${group.id}`}
+                            href={`/products/new?group=${group.id}${viewCategoryId ? `&category=${encodeURIComponent(viewCategoryId)}` : ""}`}
                             className="block w-full rounded-xl border-2 border-dashed border-brand-300 bg-brand-50 py-2.5 text-center text-xs font-bold text-brand-700"
                           >
                             + أضف طعم/حجم جديد لنفس المنتج

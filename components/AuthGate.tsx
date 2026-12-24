@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase/client";
 import BottomNav from "@/components/BottomNav";
 import DesktopNav from "@/components/DesktopNav";
 import { useRole } from "@/components/RoleProvider";
+import { noteNavigation, rememberPostLogin, takePostLogin } from "@/lib/navState";
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -33,13 +34,20 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // كل تغيير في المسار = خطوة تنقّل جوه التطبيق (بيستخدمها زر الرجوع)
+  useEffect(() => {
+    noteNavigation();
+  }, [pathname]);
+
   useEffect(() => {
     if (!checked) return;
     if (!authed && pathname !== "/login" && pathname !== "/reset-password") {
+      // نتذكر الصفحة اللي كان عايزها عشان نرجّعه لها بعد الدخول
+      rememberPostLogin(pathname + window.location.search);
       router.replace("/login");
     }
     if (authed && pathname === "/login") {
-      router.replace("/");
+      router.replace(takePostLogin() ?? "/");
     }
   }, [checked, authed, pathname, router]);
 

@@ -2,17 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
+import { goBack } from "@/lib/navState";
 
 export default function PageHeader({
   title,
   action,
   showBack,
   onBack,
+  fallbackHref,
 }: {
   title: string;
   action?: React.ReactNode;
   showBack?: boolean;
   onBack?: () => void;
+  // الصفحة الأب: بتُستخدم لما ميكونش فيه تاريخ تنقّل جوه التطبيق
+  // (لينك مباشر / ريفريش / تاب جديد) بدل ما الرجوع يطلّع بره التطبيق.
+  fallbackHref?: string;
 }) {
   const router = useRouter();
 
@@ -21,7 +26,7 @@ export default function PageHeader({
       <div className="flex min-w-0 items-center gap-1">
         {showBack && (
           <button
-            onClick={onBack ?? (() => router.back())}
+            onClick={() => (onBack ? onBack() : goBack(router, fallbackHref))}
             className="-mr-1 shrink-0 rounded-lg p-1.5 text-gray-500 active:bg-gray-100 dark:text-gray-400 dark:active:bg-gray-800"
             aria-label="رجوع"
           >

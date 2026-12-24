@@ -76,7 +76,7 @@ export default function WholesalePage() {
   if (!supported) {
     return (
       <div>
-        <PageHeader showBack title={t("wholesale_title")} />
+        <PageHeader showBack fallbackHref="/more" title={t("wholesale_title")} />
         <p className="p-6 text-center text-sm text-gray-400 dark:text-gray-500">
           الشاشة دي بتشتغل على النسخة الجديدة من قاعدة البيانات. البراند ده لسه على النسخة القديمة.
         </p>
@@ -88,6 +88,7 @@ export default function WholesalePage() {
     <div>
       <PageHeader
         showBack
+        fallbackHref={"/more"}
         title={t("wholesale_title")}
         action={
           <Link

@@ -312,7 +312,7 @@ export default function InventoryPage() {
           </button>
           <button
             onClick={() => setStatusFilter(statusFilter === "expired" ? "all" : "expired")}
-            className={`order-5 rounded-2xl px-1.5 py-2.5 text-center bg-rose-50 dark:bg-rose-500/10 ${statusFilter === "expired" ? "ring-2 ring-rose-500" : ""}`}
+            className={`order-5 col-span-2 sm:col-span-1 rounded-2xl px-1.5 py-2.5 text-center bg-rose-50 dark:bg-rose-500/10 ${statusFilter === "expired" ? "ring-2 ring-rose-500" : ""}`}
           >
             <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-white">
               <CalendarX className="h-3.5 w-3.5" />

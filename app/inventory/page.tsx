@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  CalendarX,
   Dumbbell,
   FlaskConical,
   Zap,
@@ -38,14 +39,22 @@ function daysLeft(expiryDate: string | null): number | null {
   return Math.ceil((new Date(expiryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 }
 
-function isExpiringSoon(p: Product): boolean {
+// تاريخ الصلاحية عدّى خلاص (والكمية لسه موجودة)
+function isExpired(p: Product): boolean {
   const d = daysLeft(p.expiry_date);
-  return d !== null && d <= EXPIRING_DAYS && Number(p.current_stock) > 0;
+  return d !== null && d < 0 && Number(p.current_stock) > 0;
 }
 
-type Status = "available" | "expiring" | "low" | "out";
+function isExpiringSoon(p: Product): boolean {
+  const d = daysLeft(p.expiry_date);
+  return d !== null && d >= 0 && d <= EXPIRING_DAYS && Number(p.current_stock) > 0;
+}
+
+type Status = "available" | "expiring" | "low" | "out" | "expired";
 
 function statusOf(p: Product): Status {
+  // الأولوية: منتهي الصلاحية (بكمية) ← انتهى من المخزون ← منخفض ← قريب الانتهاء ← متوفر.
+  if (isExpired(p)) return "expired";
   // مخزون صفر = حالة لوحدها «انتهى من المخزون»، ومش بتتحسب «مخزون منخفض».
   if (Number(p.current_stock) <= 0) return "out";
   if (getStockStatus(p) === "low") return "low";
@@ -69,7 +78,7 @@ export default function InventoryPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "low" | "expiring" | "available" | "out">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "low" | "expiring" | "available" | "out" | "expired">("all");
   const [category, setCategory] = useState<string>("all");
   const [showFilters, setShowFilters] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -108,6 +117,7 @@ export default function InventoryPage() {
     if (statusFilter === "expiring") return isExpiringSoon(p);
     if (statusFilter === "low") return statusOf(p) === "low";
     if (statusFilter === "out") return statusOf(p) === "out";
+    if (statusFilter === "expired") return statusOf(p) === "expired";
     return statusOf(p) === "available";
   }
 
@@ -121,14 +131,16 @@ export default function InventoryPage() {
     let expiring = 0;
     let available = 0;
     let out = 0;
+    let expired = 0;
     for (const p of products) {
       const s = statusOf(p);
-      if (s === "out") out++;
+      if (s === "expired") expired++;
+      else if (s === "out") out++;
       else if (s === "low") low++;
       else if (s === "expiring") expiring++;
       else available++;
     }
-    return { low, expiring, available, out, total: products.length };
+    return { low, expiring, available, out, expired, total: products.length };
   }, [products]);
 
   const totalValue = useMemo(
@@ -181,6 +193,8 @@ export default function InventoryPage() {
   const isEmpty = standaloneProducts.length === 0 && visibleGroups.length === 0;
 
   function statusPill(s: Status) {
+    if (s === "expired")
+      return { label: "منتهي الصلاحية", cls: "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300", Icon: CalendarX };
     if (s === "out")
       return { label: "انتهى من المخزون", cls: "bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-300", Icon: PackageX };
     if (s === "low")
@@ -215,9 +229,9 @@ export default function InventoryPage() {
               className="relative flex h-10 w-10 items-center justify-center rounded-full text-gray-700 dark:text-gray-200"
             >
               <Bell className="h-5 w-5" />
-              {statusCounts.low + statusCounts.out > 0 && (
+              {statusCounts.low + statusCounts.out + statusCounts.expired > 0 && (
                 <span className="absolute -top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                  {statusCounts.low + statusCounts.out}
+                  {statusCounts.low + statusCounts.out + statusCounts.expired}
                 </span>
               )}
             </Link>
@@ -251,7 +265,7 @@ export default function InventoryPage() {
         )}
 
         {/* كروت الحالة */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           <button
             onClick={() => setStatusFilter(statusFilter === "out" ? "all" : "out")}
             className={`order-4 rounded-2xl px-1.5 py-2.5 text-center bg-slate-50 dark:bg-slate-500/10 ${statusFilter === "out" ? "ring-2 ring-slate-400" : ""}`}
@@ -295,6 +309,17 @@ export default function InventoryPage() {
             <p className="mt-1 text-lg font-extrabold text-emerald-700 dark:text-emerald-300">{statusCounts.available}</p>
             <p className="whitespace-nowrap text-[10px] font-bold text-emerald-700 dark:text-emerald-300">متوفر</p>
             <p className="mt-0.5 whitespace-nowrap text-[8px] text-gray-400 dark:text-gray-500">من إجمالي {statusCounts.total} منتج</p>
+          </button>
+          <button
+            onClick={() => setStatusFilter(statusFilter === "expired" ? "all" : "expired")}
+            className={`order-5 rounded-2xl px-1.5 py-2.5 text-center bg-rose-50 dark:bg-rose-500/10 ${statusFilter === "expired" ? "ring-2 ring-rose-500" : ""}`}
+          >
+            <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-white">
+              <CalendarX className="h-3.5 w-3.5" />
+            </span>
+            <p className="mt-1 text-lg font-extrabold text-rose-700 dark:text-rose-300">{statusCounts.expired}</p>
+            <p className="whitespace-nowrap text-[10px] font-bold text-rose-700 dark:text-rose-300">منتهي الصلاحية</p>
+            <p className="mt-0.5 whitespace-nowrap text-[8px] text-gray-400 dark:text-gray-500">مش للبيع</p>
           </button>
         </div>
 
@@ -346,6 +371,7 @@ export default function InventoryPage() {
               ["expiring", "قريب الانتهاء"],
               ["low", "مخزون منخفض"],
               ["out", "انتهى من المخزون"],
+              ["expired", "منتهي الصلاحية"],
             ] as const).map(([key, label]) => (
               <button
                 key={key}
@@ -396,7 +422,9 @@ export default function InventoryPage() {
               const expanded = expandedGroups.has(group.id);
               const totalStock = variants.reduce((sum, v) => sum + v.current_stock, 0);
               const groupValue = variants.reduce((sum, v) => sum + v.current_stock * v.purchase_price, 0);
-              const worst: Status = variants.some((v) => statusOf(v) === "out")
+              const worst: Status = variants.some((v) => statusOf(v) === "expired")
+                ? "expired"
+                : variants.some((v) => statusOf(v) === "out")
                 ? "out"
                 : variants.some((v) => statusOf(v) === "low")
                 ? "low"

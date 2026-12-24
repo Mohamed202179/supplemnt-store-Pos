@@ -29,8 +29,8 @@ import {
   History,
 } from "lucide-react";
 
-// مدة "قريب الانتهاء" على شاشة المخزون: ٣٠ يوم (زي التصميم المعتمد)
-const EXPIRING_DAYS = 30;
+// مدة "قريب الانتهاء" على شاشة المخزون: ٩٠ يوم
+const EXPIRING_DAYS = 90;
 
 function daysLeft(expiryDate: string | null): number | null {
   if (!expiryDate) return null;

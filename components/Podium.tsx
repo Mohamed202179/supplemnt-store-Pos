@@ -127,9 +127,13 @@ export default function Podium({
         return (
           <div key={p.name} className="flex min-w-0 flex-1 flex-col items-center justify-end">
             {slot === 0 ? (
-              <Crown className="mb-1 h-4 w-4 text-brand-600 dark:text-brand-400" />
+              <Crown
+                className={`h-4 w-4 text-brand-600 dark:text-brand-400 ${
+                  avatarMode === "rank" && !p.image ? "mb-6" : "mb-1"
+                }`}
+              />
             ) : (
-              <span className="mb-1 block h-4 w-4" />
+              <span className={`block h-4 w-4 ${avatarMode === "rank" && !p.image ? "mb-6" : "mb-1"}`} />
             )}
             {!p.image && avatarMode === "rank" ? (
               <RibbonMedal slot={slot} rank={(slot + 1).toLocaleString(locale)} />

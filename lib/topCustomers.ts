@@ -1,5 +1,8 @@
 import { supabase } from "@/lib/supabase/client";
 
+// الترتيب محصور في العملاء اللي اسمهم بيبدأ بكلمة «كابتن» (زي ما المالك طلب).
+const NAME_PREFIX = "كابتن";
+
 export interface TopCustomer {
   name: string;
   units: number;
@@ -58,6 +61,7 @@ export async function fetchTopCustomers(days = 30, limit = 3): Promise<TopCustom
   }
 
   return Array.from(agg.values())
+    .filter((c) => c.name.trim().startsWith(NAME_PREFIX))
     .filter((c) => c.units > 0)
     .sort((a, b) => b.units - a.units)
     .slice(0, limit)

@@ -26,6 +26,11 @@ export default function SettingsPage() {
   const [headerError, setHeaderError] = useState("");
   const [headerSuccess, setHeaderSuccess] = useState(false);
 
+  // ترتيب العملاء: بداية الاسم اللي يتحصر بيها كارت «أكثر العملاء شراءً»
+  const [topPrefix, setTopPrefix] = useState("");
+  const [savingPrefix, setSavingPrefix] = useState(false);
+  const [prefixMsg, setPrefixMsg] = useState<"" | "ok" | "err">("");
+
   useEffect(() => {
     loadAppSettings();
   }, []);
@@ -33,6 +38,19 @@ export default function SettingsPage() {
   async function loadAppSettings() {
     const { data } = await supabase.from("app_settings").select("*").eq("id", 1).single();
     setHeaderImageUrl((data as AppSettings | null)?.header_image_url ?? null);
+    setTopPrefix((data as AppSettings | null)?.top_customers_prefix ?? "");
+  }
+
+  async function saveTopPrefix() {
+    setSavingPrefix(true);
+    setPrefixMsg("");
+    const { error } = await supabase
+      .from("app_settings")
+      .update({ top_customers_prefix: topPrefix.trim() || null, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    setSavingPrefix(false);
+    setPrefixMsg(error ? "err" : "ok");
+    if (!error) setTimeout(() => setPrefixMsg(""), 4000);
   }
 
   async function handleHeaderUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -185,6 +203,43 @@ export default function SettingsPage() {
               {t("settings_header_remove")}
             </button>
           )}
+        </div>
+        )}
+
+        {isOwner && (
+        <div className="rounded-2xl bg-white p-4 shadow-sm dark:bg-gray-900">
+          <h2 className="mb-1 text-sm font-bold text-gray-900 dark:text-gray-100">{t("settings_customers_section")}</h2>
+          <p className="mb-3 text-xs text-gray-400 dark:text-gray-500">{t("settings_customers_desc")}</p>
+
+          {prefixMsg === "ok" && (
+            <div className="mb-3 rounded-xl bg-brand-50 p-3 text-xs text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+              {t("settings_customers_saved")}
+            </div>
+          )}
+          {prefixMsg === "err" && (
+            <div className="mb-3 rounded-xl bg-red-50 p-3 text-xs text-red-600 dark:bg-red-500/10 dark:text-red-300">
+              {t("settings_customers_error")}
+            </div>
+          )}
+
+          <label className="mb-1 block text-xs font-semibold text-gray-500 dark:text-gray-400">
+            {t("settings_customers_label")}
+          </label>
+          <input
+            value={topPrefix}
+            onChange={(e) => setTopPrefix(e.target.value)}
+            placeholder={t("settings_customers_placeholder")}
+            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+          />
+          <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">{t("settings_customers_hint")}</p>
+
+          <button
+            onClick={saveTopPrefix}
+            disabled={savingPrefix}
+            className="mt-3 w-full rounded-xl bg-brand-600 py-3 text-sm font-bold text-white disabled:opacity-60"
+          >
+            {savingPrefix ? t("settings_customers_saving") : t("settings_customers_save")}
+          </button>
         </div>
         )}
 

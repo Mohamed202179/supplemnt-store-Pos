@@ -1,7 +1,22 @@
 import { supabase } from "@/lib/supabase/client";
 
-// الترتيب محصور في العملاء اللي اسمهم بيبدأ بكلمة «كابتن» (زي ما المالك طلب).
-const NAME_PREFIX = "كابتن";
+// القيمة الافتراضية لو الإعداد لسه ما اتظبطش أو العمود لسه ما اتعملش في القاعدة.
+const DEFAULT_PREFIX = "كابتن";
+
+// بداية اسم العميل من إعدادات النظام (POS → الإعدادات → ترتيب العملاء).
+// كل براند بيقرا من schema بتاعه، فالقيمة مستقلة لكل نظام.
+async function loadNamePrefix(): Promise<string> {
+  const { data, error } = await supabase
+    .from("app_settings")
+    .select("*")
+    .eq("id", 1)
+    .single();
+  if (error || !data) return DEFAULT_PREFIX;
+  const v = (data as any).top_customers_prefix;
+  // العمود لسه ما اتعملش (الـSQL ما اتشغّلش) → نرجع للافتراضي بدل ما نكسر الشاشة
+  if (v === undefined) return DEFAULT_PREFIX;
+  return String(v ?? "").trim();
+}
 
 export interface TopCustomer {
   name: string;
@@ -19,7 +34,7 @@ export async function fetchTopCustomers(limit = 3): Promise<TopCustomer[]> {
   const since = new Date(now.getFullYear(), now.getMonth(), 1);
   const until = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
-  const [itemsRes, returnsRes, customersRes] = await Promise.all([
+  const [itemsRes, returnsRes, customersRes, prefix] = await Promise.all([
     supabase
       .from("sale_items")
       .select("quantity, sales!inner(status, created_at, customer_id)")
@@ -34,6 +49,7 @@ export async function fetchTopCustomers(limit = 3): Promise<TopCustomer[]> {
       .lt("sale_returns.created_at", until.toISOString())
       .then((r: any) => (r?.error ? { data: [] as any[] } : r)),
     supabase.from("customers").select("id, name"),
+    loadNamePrefix(),
   ]);
 
   const nameById = new Map<string, string>();
@@ -64,7 +80,7 @@ export async function fetchTopCustomers(limit = 3): Promise<TopCustomer[]> {
   }
 
   return Array.from(agg.values())
-    .filter((c) => c.name.trim().startsWith(NAME_PREFIX))
+    .filter((c) => !prefix || c.name.trim().toLowerCase().startsWith(prefix.toLowerCase()))
     .filter((c) => c.units > 0)
     .sort((a, b) => b.units - a.units)
     .slice(0, limit)

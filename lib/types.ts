@@ -208,6 +208,8 @@ export interface AppSettings {
   id: number;
   header_image_url: string | null;
   updated_at: string;
+  /** بداية اسم العميل اللي يتحصر بيها ترتيب «أكثر العملاء شراءً». فاضي = كل العملاء */
+  top_customers_prefix?: string | null;
 }
 
 export type UserRole = "owner" | "cashier";

@@ -65,7 +65,7 @@ export default function CustomersPage() {
     setCustomers((data ?? []) as Customer[]);
     setLoading(false);
     // منصة التتويج (للمالك): أكثر العملاء شراءً في آخر ٣٠ يوم من مبيعات الكاشير
-    fetchTopCustomers(30, 3)
+    fetchTopCustomers(3)
       .then(setTopCustomers)
       .catch(() => setTopCustomers([]));
   }

@@ -12,23 +12,26 @@ export interface TopCustomer {
 // أكثر العملاء شراءً في آخر N يوم بعدد القطع اللي اشتراها (مش بالمبلغ).
 // المرتجع بيتخصم من نفس العدّاد، والعملاء النقديين (بدون حساب) مستثنين
 // لأن مفيش اسم يترتب عليه.
-export async function fetchTopCustomers(days = 30, limit = 3): Promise<TopCustomer[]> {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-  const since = new Date(startOfDay);
-  since.setDate(since.getDate() - (days - 1));
+export async function fetchTopCustomers(limit = 3): Promise<TopCustomer[]> {
+  // الفترة: الشهر الميلادي الحالي (من أول يوم لآخر يوم فيه) — نفس فترة كارت
+  // الأكثر مبيعًا في الداشبورد.
+  const now = new Date();
+  const since = new Date(now.getFullYear(), now.getMonth(), 1);
+  const until = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
   const [itemsRes, returnsRes, customersRes] = await Promise.all([
     supabase
       .from("sale_items")
       .select("quantity, sales!inner(status, created_at, customer_id)")
       .eq("sales.status", "completed")
-      .gte("sales.created_at", since.toISOString()),
+      .gte("sales.created_at", since.toISOString())
+      .lt("sales.created_at", until.toISOString()),
     supabase
       .from("sale_return_items")
       .select("quantity, sale_returns!inner(created_at, sales!inner(status, customer_id))")
       .eq("sale_returns.sales.status", "completed")
       .gte("sale_returns.created_at", since.toISOString())
+      .lt("sale_returns.created_at", until.toISOString())
       .then((r: any) => (r?.error ? { data: [] as any[] } : r)),
     supabase.from("customers").select("id, name"),
   ]);

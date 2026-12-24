@@ -90,6 +90,8 @@ export default function DashboardPage() {
     // نافذة «الأكثر مبيعًا» بقت شهر (٣٠ يوم) مش أسبوع — زي حساب الموقع بالظبط.
     const thirtyDaysAgo = new Date(startOfDay);
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
+    // الأكثر مبيعًا: الشهر الميلادي الحالي (نفس فترة كارت أكثر العملاء في صفحة العملاء)
+    const monthStart = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), 1);
 
     // مبيعات النهاردة بتتقرا من نفس استعلام آخر 7 أيام (النهاردة جزء منهم)،
     // فمفيش طلب زيادة على القاعدة عشان رقم واحد.
@@ -128,7 +130,7 @@ export default function DashboardPage() {
         .from("sale_items")
         .select("product_name_snapshot, product_id, quantity, sales!inner(status, created_at)")
         .eq("sales.status", "completed")
-        .gte("sales.created_at", thirtyDaysAgo.toISOString()),
+        .gte("sales.created_at", monthStart.toISOString()),
       // المرتجعات (تتخصم من المبيعات والربح في يوم المرتجع)
       supabase
         .from("sale_returns")
@@ -158,7 +160,7 @@ export default function DashboardPage() {
         .from("sale_return_items")
         .select("product_name_snapshot, product_id, quantity, sale_returns!inner(created_at, sales!inner(status))")
         .eq("sale_returns.sales.status", "completed")
-        .gte("sale_returns.created_at", thirtyDaysAgo.toISOString())
+        .gte("sale_returns.created_at", monthStart.toISOString())
         .then((r: any) => (r?.error ? { data: [] as any[] } : r)),
     ]);
 

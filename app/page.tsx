@@ -86,6 +86,9 @@ export default function DashboardPage() {
     );
     const sevenDaysAgo = new Date(startOfDay);
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    // نافذة «الأكثر مبيعًا» بقت شهر (٣٠ يوم) مش أسبوع — زي حساب الموقع بالظبط.
+    const thirtyDaysAgo = new Date(startOfDay);
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
 
     // مبيعات النهاردة بتتقرا من نفس استعلام آخر 7 أيام (النهاردة جزء منهم)،
     // فمفيش طلب زيادة على القاعدة عشان رقم واحد.
@@ -119,11 +122,12 @@ export default function DashboardPage() {
         .select("total, created_at")
         .eq("status", "completed")
         .gte("created_at", sevenDaysAgo.toISOString()),
+      // بنود آخر ٣٠ يوم (الأكثر مبيعًا هذا الشهر)
       supabase
         .from("sale_items")
         .select("product_name_snapshot, quantity, sales!inner(status, created_at)")
         .eq("sales.status", "completed")
-        .gte("sales.created_at", sevenDaysAgo.toISOString()),
+        .gte("sales.created_at", thirtyDaysAgo.toISOString()),
       // المرتجعات (تتخصم من المبيعات والربح في يوم المرتجع)
       supabase
         .from("sale_returns")
@@ -146,14 +150,15 @@ export default function DashboardPage() {
             .eq("sale_status", "completed")
             .gte("created_at", (startOfMonth < sevenDaysAgo ? startOfMonth : sevenDaysAgo).toISOString())
         : Promise.resolve({ data: [] as any[] }),
-      // الكميات المرتجعة آخر 7 أيام (بتتخصم من الأكثر مبيعًا). الجدول مش موجود في الـ legacy.
-      brand.mode === "v2"
-        ? supabase
-            .from("sale_return_items")
-            .select("product_name_snapshot, quantity, sale_returns!inner(created_at, sales!inner(status))")
-            .eq("sale_returns.sales.status", "completed")
-            .gte("sale_returns.created_at", sevenDaysAgo.toISOString())
-        : Promise.resolve({ data: [] as any[] }),
+      // الكميات المرتجعة آخر ٣٠ يوم (بتتخصم من الأكثر مبيعًا — نفس حساب الموقع).
+      // لو الجدول مش موجود في قاعدة البراند، الطلب بيرجع خطأ والنتيجة فاضية، فالقسم
+      // بيفضل يعرض المبيعات بس بدل ما يقع.
+      supabase
+        .from("sale_return_items")
+        .select("product_name_snapshot, quantity, sale_returns!inner(created_at, sales!inner(status))")
+        .eq("sale_returns.sales.status", "completed")
+        .gte("sale_returns.created_at", thirtyDaysAgo.toISOString())
+        .then((r: any) => (r?.error ? { data: [] as any[] } : r)),
     ]);
 
     const retRows = (returnsData ?? []) as any[];
@@ -220,7 +225,8 @@ export default function DashboardPage() {
       });
     }
 
-    // أكثر 3 منتجات مبيعًا في آخر 7 أيام (لو الاستعلام فشل نعرض القسم فاضي بدل ما نكسر الداشبورد)
+    // أكثر 3 منتجات مبيعًا في آخر ٣٠ يوم، والمرتجع بيتخصم (نفس منطق الموقع).
+    // لو الاستعلام فشل نعرض القسم فاضي بدل ما نكسر الداشبورد.
     const qtyByName = new Map<string, number>();
     for (const it of (weekItems ?? []) as any[]) {
       const name = String(it.product_name_snapshot ?? "");

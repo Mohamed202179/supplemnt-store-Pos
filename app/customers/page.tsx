@@ -220,9 +220,10 @@ export default function CustomersPage() {
             </h2>
             <Podium
               locale={lang === "ar" ? "ar-EG" : "en-US"}
+              avatarMode="rank"
               items={topCustomers.map((c) => ({
                 name: c.name,
-                value: formatEGP(c.total, lang),
+                value: `${c.units.toLocaleString(lang === "ar" ? "ar-EG" : "en-US")} قطعة`,
                 image: null,
               }))}
             />

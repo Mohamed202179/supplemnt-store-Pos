@@ -28,6 +28,73 @@ const PODIUM_STYLES = [
   },
 ];
 
+// ميداليات المراكز: دهبي / فضي / برونزي — بتستخدم لما الكارت يعرض رقم المركز
+// بدل أول حرف من الاسم (زي كارت أكثر العملاء شراءً).
+// وسام معلّق في شريط: دهبي / فضي / برونزي (الشكل المعتمد لكارت أكثر العملاء شراءً)
+const MEDAL = [
+  {
+    size: 92,
+    medal: "linear-gradient(160deg,#fff3c4 0%,#f2c94c 45%,#a9740a 100%)",
+    ribbon: "#b5810f",
+    text: "#5c3a00",
+  },
+  {
+    size: 64,
+    medal: "linear-gradient(160deg,#ffffff 0%,#d5dae1 45%,#8b939f 100%)",
+    ribbon: "#8b939f",
+    text: "#3b434d",
+  },
+  {
+    size: 64,
+    medal: "linear-gradient(160deg,#ffe3c9 0%,#d2915c 45%,#7d4519 100%)",
+    ribbon: "#8d5527",
+    text: "#4b2a0d",
+  },
+];
+
+const MEDAL_SHADOW =
+  "inset 0 2px 6px rgba(255,255,255,.75), inset 0 -5px 10px rgba(0,0,0,.25), inset 0 0 0 4px rgba(255,255,255,.32), 0 3px 8px rgba(0,0,0,.18)";
+
+// الميدالية نفسها: شريط + حلقة تعليق + دايرة معدنية والرقم جواها
+function RibbonMedal({ slot, rank }: { slot: number; rank: string }) {
+  const m = MEDAL[slot];
+  return (
+    <div className="relative flex items-center justify-center" style={{ width: m.size, height: m.size }}>
+      <div className="absolute left-1/2 -translate-x-1/2" style={{ top: -18, width: 44, height: 26 }}>
+        <span
+          className="absolute rounded-[2px]"
+          style={{ left: 2, top: 0, width: 20, height: 26, background: m.ribbon, transform: "rotate(14deg) skewX(-8deg)" }}
+        />
+        <span
+          className="absolute rounded-[2px]"
+          style={{ right: 2, top: 0, width: 20, height: 26, background: m.ribbon, transform: "rotate(-14deg) skewX(8deg)" }}
+        />
+      </div>
+      <span
+        className="absolute left-1/2 -translate-x-1/2 rounded-full border-[3px] border-gray-300 bg-white"
+        style={{ top: -7, width: 12, height: 12 }}
+      />
+      <div
+        className="relative flex items-center justify-center overflow-hidden rounded-full"
+        style={{
+          width: m.size,
+          height: m.size,
+          background: m.medal,
+          border: "2px solid rgba(255,255,255,.6)",
+          boxShadow: MEDAL_SHADOW,
+        }}
+      >
+        <span
+          className="select-none font-black leading-none"
+          style={{ fontSize: Math.round(m.size * 0.39), color: m.text }}
+        >
+          {rank}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export interface PodiumItem {
   name: string;
   value: string;
@@ -44,9 +111,12 @@ function initials(name: string) {
 export default function Podium({
   items,
   locale,
+  avatarMode = "initials",
 }: {
   items: PodiumItem[];
   locale: string;
+  /** "initials" = أول حرفين من الاسم، "rank" = رقم المركز بميدالية دهبي/فضي/برونزي */
+  avatarMode?: "initials" | "rank";
 }) {
   return (
     <div dir="ltr" className="mx-auto flex max-w-[420px] items-end justify-center gap-1.5">
@@ -61,29 +131,35 @@ export default function Podium({
             ) : (
               <span className="mb-1 block h-4 w-4" />
             )}
-            <div
-              className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm dark:bg-gray-800 ${st.ring}`}
-            >
-              {p.image ? (
-                <img
-                  src={p.image}
-                  alt={p.name}
-                  className="h-full w-full object-contain p-1.5"
-                />
-              ) : (
-                <span
-                  className={`select-none font-black text-brand-600 dark:text-brand-300 ${st.avatar}`}
-                >
-                  {initials(p.name)}
-                </span>
-              )}
-            </div>
+            {!p.image && avatarMode === "rank" ? (
+              <RibbonMedal slot={slot} rank={(slot + 1).toLocaleString(locale)} />
+            ) : (
+              <div
+                className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm dark:bg-gray-800 ${st.ring}`}
+              >
+                {p.image ? (
+                  <img
+                    src={p.image}
+                    alt={p.name}
+                    className="h-full w-full object-contain p-1.5"
+                  />
+                ) : (
+                  <span
+                    className={`select-none font-black text-brand-600 dark:text-brand-300 ${st.avatar}`}
+                  >
+                    {initials(p.name)}
+                  </span>
+                )}
+              </div>
+            )}
             <div
               className={`mt-2 flex w-full flex-col items-center rounded-t-xl px-1 pb-2 pt-1.5 text-white ${st.pod}`}
             >
-              <span className={`font-black leading-none ${st.rank}`}>
-                {(slot + 1).toLocaleString(locale)}
-              </span>
+              {avatarMode !== "rank" && (
+                <span className={`font-black leading-none ${st.rank}`}>
+                  {(slot + 1).toLocaleString(locale)}
+                </span>
+              )}
               <span
                 className={`mt-1 h-7 w-full overflow-hidden text-center font-extrabold leading-tight ${st.name}`}
               >

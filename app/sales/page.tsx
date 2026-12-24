@@ -643,9 +643,16 @@ export default function SalesPage() {
                         +
                       </button>
                     </div>
-                    <span className="font-bold text-brand-700 dark:text-brand-300">
-                      {formatEGP(lineNetOf(line))}
-                    </span>
+                    <div className="shrink-0 text-end leading-tight">
+                      {lineDiscountOf(line) > 0 && (
+                        <div className="text-[11px] text-gray-400 dark:text-gray-500">
+                          قبل الخصم {formatEGP(lineGross(line))}
+                        </div>
+                      )}
+                      <span className="font-bold text-brand-700 dark:text-brand-300">
+                        {formatEGP(lineNetOf(line))}
+                      </span>
+                    </div>
                   </div>
                   {/* خصم المنتج نفسه: بيتخصم من السطر، ومجموعه بيظهر في «خصم المنتجات»
                       تحت في صندوق الحساب. */}
@@ -664,8 +671,8 @@ export default function SalesPage() {
                       />
                     </label>
                     {lineDiscountOf(line) > 0 && (
-                      <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">
-                        قبل الخصم {formatEGP(lineGross(line))}
+                      <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                        توفير {formatEGP(lineDiscountOf(line))}
                       </span>
                     )}
                   </div>

@@ -193,6 +193,15 @@ export default function InventoryPage() {
             <p className="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">إدارة المنتجات والكميات</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {isOwner && (
+              <Link
+                href="/products/new"
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:bg-brand-700"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                منتج جديد
+              </Link>
+            )}
             <Link
               href="/inventory"
               aria-label="التنبيهات"
@@ -208,32 +217,24 @@ export default function InventoryPage() {
           </div>
         </div>
 
-        {isOwner && (
-          <Link
-            href="/products/new"
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 py-3 text-sm font-bold text-white shadow-sm active:bg-brand-700"
-          >
-            <Plus className="h-4 w-4" />
-            منتج جديد
-          </Link>
-        )}
+
       </div>
 
       <div className="space-y-3 px-4 pt-3 pb-24">
         {/* قيمة المخزون بسعر الشراء */}
         {isOwner && (
           <div className="relative overflow-hidden rounded-2xl border border-brand-100 bg-gradient-to-l from-white to-brand-50 p-4 dark:border-gray-800 dark:from-gray-900 dark:to-gray-900">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">
-                <Database className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
+            <div className="flex items-center gap-3" dir="ltr">
+              <div className="min-w-0 flex-1 text-right" dir="rtl">
                 <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">قيمة المخزون بسعر الشراء</p>
                 <p className="mt-0.5 break-words text-2xl font-extrabold text-brand-700 dark:text-brand-300">
                   {formatEGP(totalValue)}
                 </p>
                 <p className="mt-0.5 text-[10px] text-gray-400 dark:text-gray-500">إجمالي قيمة المنتجات الحالية</p>
               </div>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">
+                <Database className="h-5 w-5" />
+              </span>
             </div>
             {/* زخرفة بدل صورة العلبة في التصميم */}
             <div className="pointer-events-none absolute -left-2 bottom-0 top-0 hidden w-24 items-center justify-center opacity-40 sm:flex">
@@ -245,37 +246,37 @@ export default function InventoryPage() {
         {/* كروت الحالة */}
         <div className="grid grid-cols-3 gap-2">
           <button
-            onClick={() => setStatusFilter(statusFilter === "available" ? "all" : "available")}
-            className={`rounded-2xl p-3 text-center bg-emerald-50 dark:bg-emerald-500/10 ${statusFilter === "available" ? "ring-2 ring-emerald-500" : ""}`}
-          >
-            <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            </span>
-            <p className="mt-1.5 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">{statusCounts.available}</p>
-            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">متوفر</p>
-            <p className="mt-0.5 text-[9px] text-gray-400 dark:text-gray-500">من إجمالي {statusCounts.total} منتج</p>
-          </button>
-          <button
-            onClick={() => setStatusFilter(statusFilter === "expiring" ? "all" : "expiring")}
-            className={`rounded-2xl p-3 text-center bg-amber-50 dark:bg-amber-500/10 ${statusFilter === "expiring" ? "ring-2 ring-amber-500" : ""}`}
-          >
-            <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white">
-              <Clock className="h-3.5 w-3.5" />
-            </span>
-            <p className="mt-1.5 text-xl font-extrabold text-amber-700 dark:text-amber-300">{statusCounts.expiring}</p>
-            <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">قريب الانتهاء</p>
-            <p className="mt-0.5 text-[9px] text-gray-400 dark:text-gray-500">خلال {EXPIRING_DAYS} يوم</p>
-          </button>
-          <button
             onClick={() => setStatusFilter(statusFilter === "low" ? "all" : "low")}
-            className={`rounded-2xl p-3 text-center bg-red-50 dark:bg-red-500/10 ${statusFilter === "low" ? "ring-2 ring-red-500" : ""}`}
+            className={`rounded-2xl px-1.5 py-2.5 text-center bg-red-50 dark:bg-red-500/10 ${statusFilter === "low" ? "ring-2 ring-red-500" : ""}`}
           >
             <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white">
               <AlertCircle className="h-3.5 w-3.5" />
             </span>
-            <p className="mt-1.5 text-xl font-extrabold text-red-600 dark:text-red-300">{statusCounts.low}</p>
-            <p className="text-[11px] font-bold text-red-600 dark:text-red-300">مخزون منخفض</p>
-            <p className="mt-0.5 text-[9px] text-gray-400 dark:text-gray-500">يحتاج لإعادة طلب</p>
+            <p className="mt-1 text-lg font-extrabold text-red-600 dark:text-red-300">{statusCounts.low}</p>
+            <p className="whitespace-nowrap text-[10px] font-bold text-red-600 dark:text-red-300">مخزون منخفض</p>
+            <p className="mt-0.5 whitespace-nowrap text-[8px] text-gray-400 dark:text-gray-500">يحتاج لإعادة طلب</p>
+          </button>
+          <button
+            onClick={() => setStatusFilter(statusFilter === "expiring" ? "all" : "expiring")}
+            className={`rounded-2xl px-1.5 py-2.5 text-center bg-amber-50 dark:bg-amber-500/10 ${statusFilter === "expiring" ? "ring-2 ring-amber-500" : ""}`}
+          >
+            <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-white">
+              <Clock className="h-3.5 w-3.5" />
+            </span>
+            <p className="mt-1 text-lg font-extrabold text-amber-700 dark:text-amber-300">{statusCounts.expiring}</p>
+            <p className="whitespace-nowrap text-[10px] font-bold text-amber-700 dark:text-amber-300">قريب الانتهاء</p>
+            <p className="mt-0.5 whitespace-nowrap text-[8px] text-gray-400 dark:text-gray-500">خلال {EXPIRING_DAYS} يوم</p>
+          </button>
+          <button
+            onClick={() => setStatusFilter(statusFilter === "available" ? "all" : "available")}
+            className={`rounded-2xl px-1.5 py-2.5 text-center bg-emerald-50 dark:bg-emerald-500/10 ${statusFilter === "available" ? "ring-2 ring-emerald-500" : ""}`}
+          >
+            <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            </span>
+            <p className="mt-1 text-lg font-extrabold text-emerald-700 dark:text-emerald-300">{statusCounts.available}</p>
+            <p className="whitespace-nowrap text-[10px] font-bold text-emerald-700 dark:text-emerald-300">متوفر</p>
+            <p className="mt-0.5 whitespace-nowrap text-[8px] text-gray-400 dark:text-gray-500">من إجمالي {statusCounts.total} منتج</p>
           </button>
         </div>
 
@@ -386,9 +387,9 @@ export default function InventoryPage() {
                 <div key={group.id} className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-gray-900">
                   <button onClick={() => toggleGroup(group.id)} className="flex w-full items-center gap-3 p-3 text-right" dir="ltr">
                     {group.image_url ? (
-                      <img src={group.image_url} alt={group.name} className="h-16 w-16 shrink-0 rounded-xl border border-gray-100 object-cover dark:border-gray-800" />
+                      <img src={group.image_url} alt={group.name} className="h-14 w-14 shrink-0 rounded-xl border border-gray-100 object-cover dark:border-gray-800" />
                     ) : (
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-300 dark:bg-gray-800 dark:text-gray-600">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-300 dark:bg-gray-800 dark:text-gray-600">
                         <Package className="h-6 w-6" />
                       </div>
                     )}
@@ -469,43 +470,43 @@ export default function InventoryPage() {
                 <Link
                   key={p.id}
                   href={`/inventory/${p.id}`}
-                  className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-sm active:bg-gray-50 dark:bg-gray-900 dark:active:bg-gray-800"
+                  className="flex items-center gap-2 rounded-2xl bg-white p-2.5 shadow-sm active:bg-gray-50 dark:bg-gray-900 dark:active:bg-gray-800"
                   dir="ltr"
                 >
                   {p.image_url ? (
-                    <img src={p.image_url} alt={p.name} className="h-16 w-16 shrink-0 rounded-xl border border-gray-100 object-cover dark:border-gray-800" />
+                    <img src={p.image_url} alt={p.name} className="h-14 w-14 shrink-0 rounded-xl border border-gray-100 object-cover dark:border-gray-800" />
                   ) : (
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-300 dark:bg-gray-800 dark:text-gray-600">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-300 dark:bg-gray-800 dark:text-gray-600">
                       <Package className="h-6 w-6" />
                     </div>
                   )}
                   <div className="min-w-0 flex-1 text-right" dir="rtl">
-                    <p className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">{p.name}</p>
-                    <p className="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">
+                    <p className="truncate text-[13px] font-bold leading-tight text-gray-900 dark:text-gray-100">{p.name}</p>
+                    <p className="mt-0.5 truncate text-[10px] text-gray-400 dark:text-gray-500">
                       {p.brand || "-"}
                       {p.size ? ` · ${p.size}` : ""}
                     </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      <span className="flex items-center gap-1 rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                    <div className="mt-1 flex flex-nowrap gap-1 overflow-hidden">
+                      <span className="flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-gray-50 px-2 py-0.5 text-[9px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                         <CategoryIcon name={p.categories?.name ?? ""} />
                         {p.categories?.name || "بدون تصنيف"}
                       </span>
                       {p.size && (
-                        <span className="flex items-center gap-1 rounded-full bg-gray-50 px-2 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                          <Package className="h-3 w-3" />
+                        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-gray-50 px-2 py-0.5 text-[9px] font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                          <Package className="h-2.5 w-2.5" />
                           {p.size}
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1" dir="rtl">
-                    <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${pill.cls}`}>
-                      <pill.Icon className="h-3 w-3" />
+                  <div className="flex w-[84px] shrink-0 flex-col items-end gap-0.5" dir="rtl">
+                    <span className={`flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] font-bold ${pill.cls}`}>
+                      <pill.Icon className="h-2.5 w-2.5" />
                       {pill.label}
                     </span>
-                    <p className="text-xs font-extrabold text-gray-800 dark:text-gray-200">{p.current_stock} عبوات</p>
-                    {isOwner && <p className="text-[9px] text-gray-400 dark:text-gray-500">قيمة المخزون</p>}
-                    {isOwner && <p className="text-xs font-extrabold text-brand-700 dark:text-brand-300">{formatEGP(value)}</p>}
+                    <p className="text-[11px] font-extrabold text-gray-800 dark:text-gray-200">{p.current_stock} عبوات</p>
+                    {isOwner && <p className="text-[8px] text-gray-400 dark:text-gray-500">قيمة المخزون</p>}
+                    {isOwner && <p className="text-[11px] font-extrabold text-brand-700 dark:text-brand-300">{formatEGP(value)}</p>}
                   </div>
                   <ChevronLeft className="h-4 w-4 shrink-0 text-gray-300" />
                 </Link>

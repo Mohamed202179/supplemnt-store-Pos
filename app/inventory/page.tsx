@@ -251,7 +251,18 @@ export default function InventoryPage() {
         )}
 
         {/* كروت الحالة */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <button
+            onClick={() => setStatusFilter(statusFilter === "out" ? "all" : "out")}
+            className={`rounded-2xl px-1.5 py-2.5 text-center bg-slate-50 dark:bg-slate-500/10 ${statusFilter === "out" ? "ring-2 ring-slate-400" : ""}`}
+          >
+            <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-slate-400 text-white">
+              <PackageX className="h-3.5 w-3.5" />
+            </span>
+            <p className="mt-1 text-lg font-extrabold text-slate-600 dark:text-slate-300">{statusCounts.out}</p>
+            <p className="whitespace-nowrap text-[10px] font-bold text-slate-600 dark:text-slate-300">انتهى من المخزون</p>
+            <p className="mt-0.5 whitespace-nowrap text-[8px] text-gray-400 dark:text-gray-500">محتاج توريد</p>
+          </button>
           <button
             onClick={() => setStatusFilter(statusFilter === "low" ? "all" : "low")}
             className={`rounded-2xl px-1.5 py-2.5 text-center bg-red-50 dark:bg-red-500/10 ${statusFilter === "low" ? "ring-2 ring-red-500" : ""}`}

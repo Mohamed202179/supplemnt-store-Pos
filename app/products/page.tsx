@@ -11,12 +11,71 @@ import { formatEGP, getStockStatus, Product, Category, ProductGroup } from "@/li
 import PageHeader from "@/components/PageHeader";
 import StockBadge from "@/components/StockBadge";
 import OwnerGate from "@/components/OwnerGate";
-import { ChevronUp, ChevronDown, ChevronLeft, ShoppingBag, Package, FolderOpen } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronLeft, ShoppingBag, Package, FolderOpen, Search, X } from "lucide-react";
 import { uploadImageFile, MAX_IMAGE_BYTES } from "@/lib/uploadImage";
 import { productImages, setSiteMainImage } from "@/lib/productImages";
 import CategoryTile from "@/components/CategoryTile";
 
 const NO_CATEGORY = "__none__";
+
+// ============================================================
+// بحث صفحة المنتجات (الشاشة اللي فيها تصنيفات): بيدوّر في اسم المنتج
+// والماركة والنكهة والحجم والباركود واسم القسم، وكمان بيفهم أشهر الكلمات
+// العربي لأن أسماء المنتجات في القاعدة إنجليزي (كرياتين → creatine...).
+// ============================================================
+const AR_SEARCH_ALIASES: Record<string, string> = {
+  كرياتين: "creatine",
+  بروتين: "protein whey",
+  واي: "whey",
+  امينو: "amino",
+  امنيو: "amino",
+  ايزو: "iso",
+  كارب: "carbo carbohydrates",
+  كاربوهيدرات: "carbohydrates carbo",
+  بيتا: "beta alanine",
+  الانين: "alanine",
+  ارجينين: "arginine",
+  كافيين: "caffeine",
+  حرق: "fat burner lipo",
+  فات: "fat burner",
+  فيتامين: "vitamin",
+  مالتى: "multi",
+  مولتي: "multi",
+  شيكر: "shaker",
+  اكسسوار: "accessories",
+  اكسسوارات: "accessories",
+  مكمل: "supplement",
+  مكملات: "supplement",
+  جينر: "gainer mass",
+  ماس: "mass",
+};
+
+const normSearch = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[\u064B-\u0652]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+function productSearchHay(p: Product) {
+  return normSearch(
+    [p.name, p.brand ?? "", p.flavor ?? "", p.size ?? "", p.barcode ?? "", p.categories?.name ?? ""].join(" ")
+  );
+}
+
+function matchesProductQuery(p: Product, q: string) {
+  const words = normSearch(q).split(" ").filter(Boolean);
+  if (!words.length) return true;
+  const hay = productSearchHay(p);
+  return words.every((w) => {
+    if (hay.includes(w)) return true;
+    const alias = AR_SEARCH_ALIASES[w];
+    return alias ? alias.split(" ").some((a) => hay.includes(a)) : false;
+  });
+}
 
 const categoryHref = (id: string) => `/products?category=${encodeURIComponent(id)}`;
 const returnKey = (id: string) => `pos:products:return:${id}`;
@@ -268,6 +327,15 @@ function ProductsPageContent() {
       );
   }, [groups, products, search, viewCategoryId, lowStockOnly]);
 
+  // نتائج البحث في شاشة التصنيفات: من كل الأقسام، مش من قسم واحد.
+  const topSearchHits = useMemo(
+    () =>
+      viewCategoryId === null && search.trim()
+        ? products.filter((p) => matchesProductQuery(p, search))
+        : [],
+    [products, search, viewCategoryId]
+  );
+
   const isEmpty =
     standaloneProducts.length === 0 && visibleGroups.length === 0;
 
@@ -275,6 +343,73 @@ function ProductsPageContent() {
     viewCategoryId === NO_CATEGORY
       ? "بدون تصنيف"
       : categories.find((c) => c.id === viewCategoryId)?.name ?? "";
+
+  const topSearchResults = (
+    <>
+      <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+        {topSearchHits.length} {topSearchHits.length === 1 ? "نتيجة" : "نتائج"} لـ «{search.trim()}»
+      </p>
+
+      {topSearchHits.length === 0 ? (
+        <p className="py-10 text-center text-sm text-gray-400 dark:text-gray-500">
+          لا توجد منتجات مطابقة
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {topSearchHits.map((p) => (
+            <Link
+              key={p.id}
+              href={editHref(p.id)}
+              className="flex items-start gap-3 rounded-2xl bg-white p-3 shadow-sm active:bg-gray-50 dark:bg-gray-900 dark:active:bg-gray-800"
+            >
+              {p.image_url ? (
+                <img
+                  src={p.image_url}
+                  alt={p.name}
+                  className="h-14 w-14 shrink-0 rounded-xl border border-gray-100 object-cover dark:border-gray-800"
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gray-50 text-gray-300 dark:bg-gray-800 dark:text-gray-600">
+                  <Package className="h-6 w-6" />
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="line-clamp-2 min-w-0 flex-1 font-bold leading-tight text-gray-900 dark:text-gray-100">
+                    {p.name}
+                  </p>
+                  <StockBadge status={getStockStatus(p)} />
+                </div>
+
+                {(p.flavor || p.size) && (
+                  <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+                    {[p.flavor, p.size].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+
+                <p className="mt-0.5 truncate text-xs text-gray-400 dark:text-gray-500">
+                  {p.categories?.name || "بدون تصنيف"}
+                  {p.brand ? ` · ${p.brand}` : ""}
+                  {p.barcode ? ` · ${p.barcode}` : ""}
+                </p>
+
+                <div className="mt-1 flex items-center justify-between text-sm">
+                  <span className="text-gray-500 dark:text-gray-400">
+                    الكمية:{" "}
+                    <b className="text-gray-800 dark:text-gray-200">{p.current_stock}</b>
+                  </span>
+                  <span className="font-bold text-brand-700 dark:text-brand-300">
+                    {formatEGP(p.selling_price)}
+                  </span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </>
+  );
 
   return (
     <div>
@@ -293,11 +428,39 @@ function ProductsPageContent() {
       />
 
       <div className="space-y-3 p-4">
+        {viewCategoryId === null && (
+          <div className="relative">
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              inputMode="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ابحث عن منتج بالاسم أو الباركود..."
+              aria-label="بحث في المنتجات"
+              className="w-full rounded-xl border border-gray-200 bg-white px-10 py-3 text-sm shadow-sm focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            />
+            {search !== "" && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="مسح البحث"
+                className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 active:bg-gray-100 dark:active:bg-gray-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        )}
+
         {loading ? (
           <p className="py-10 text-center text-sm text-gray-400 dark:text-gray-500">
             جارِ التحميل...
           </p>
         ) : viewCategoryId === null ? (
+          search.trim() ? (
+            topSearchResults
+          ) : (
           // ---------- Category grid ----------
           <div className="grid grid-cols-2 gap-3">
             {categories.map((c) => (
@@ -349,6 +512,7 @@ function ProductsPageContent() {
                 </p>
               )}
           </div>
+          )
         ) : (
           // ---------- Products inside the selected category ----------
           <>

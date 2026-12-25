@@ -12,8 +12,18 @@ import { withProductCosts } from "@/lib/ownerCosts";
 
 function EditProductPageContent({ params }: { params: { id: string } }) {
   const router = useRouter();
-  const category = useSearchParams().get("category");
-  const returnHref = category ? `/products?category=${encodeURIComponent(category)}` : "/products";
+  const searchParamsObj = useSearchParams();
+  const category = searchParamsObj.get("category");
+  // فتحنا المنتج من نتائج البحث: الرجوع بيرجع لنفس النتائج بنفس الكلمة.
+  const fromSearch = searchParamsObj.get("from") === "search";
+  const searchQuery = searchParamsObj.get("q") ?? "";
+  const returnHref = fromSearch
+    ? searchQuery
+      ? `/products?q=${encodeURIComponent(searchQuery)}`
+      : "/products"
+    : category
+      ? `/products?category=${encodeURIComponent(category)}`
+      : "/products";
   function returnToProducts() {
     try {
       const key = "pos:products:edit-origin";

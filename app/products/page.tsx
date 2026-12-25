@@ -78,6 +78,9 @@ function matchesProductQuery(p: Product, q: string) {
 }
 
 const categoryHref = (id: string) => `/products?category=${encodeURIComponent(id)}`;
+// شاشة البحث مش تصنيف، بس بنخزّن حالتها بنفس طريقة التصنيفات تحت مفتاح خاص.
+const SEARCH_VIEW = "__search__";
+const searchHref = (q: string) => `/products?q=${encodeURIComponent(q)}`;
 const returnKey = (id: string) => `pos:products:return:${id}`;
 type ListState = { scroll: number; search: string; lowStockOnly: boolean; expanded: string[] };
 
@@ -99,8 +102,12 @@ function ProductsPageContent() {
   const params = useSearchParams();
   // Category selection belongs to the URL so Back and reload both restore it.
   const viewCategoryId = params.get("category");
+  // البحث في شاشة التصنيفات: الاستعلام في الـURL عشان الرجوع من شاشة المنتج
+  // يرجع لنفس النتائج ونفس الكلمة مكتوبة.
+  const searchParam = params.get("q") ?? "";
   const [pendingScroll, setPendingScroll] = useState<number | null>(null);
   const gridScrollYRef = useRef(0);
+  const restoredSearchRef = useRef(false);
 
   useEffect(() => { void load(); }, []);
 
@@ -148,18 +155,33 @@ function ProductsPageContent() {
 
   useLayoutEffect(() => {
     let saved: Partial<ListState> | null = null;
-    if (viewCategoryId) {
-      try {
-        const key = returnKey(viewCategoryId);
-        const raw = sessionStorage.getItem(key);
+    // الرجوع لنتائج البحث: الكلمة في الـURL، والمكان في sessionStorage.
+    // ولو رجع بزر رجوع الموبايل (من غير ?q) بنعتمد على المحفوظ لوحده.
+    let storedSearch: Partial<ListState> | null = null;
+    try {
+      if (viewCategoryId) {
+        const raw = sessionStorage.getItem(returnKey(viewCategoryId));
         if (raw) saved = JSON.parse(raw);
-      } catch { /* Browser storage can be disabled. The URL still restores the category. */ }
-    }
-    setSearch(typeof saved?.search === "string" ? saved.search : "");
+      } else {
+        const raw = sessionStorage.getItem(returnKey(SEARCH_VIEW));
+        if (raw) storedSearch = JSON.parse(raw);
+        if (searchParam || storedSearch) saved = storedSearch;
+      }
+    } catch { /* Browser storage can be disabled. The URL still restores the view. */ }
+    restoredSearchRef.current = !viewCategoryId && (!!searchParam || !!storedSearch);
+    setSearch(
+      viewCategoryId
+        ? typeof saved?.search === "string" ? saved.search : ""
+        : searchParam || (typeof storedSearch?.search === "string" ? storedSearch.search : "")
+    );
     setLowStockOnly(saved?.lowStockOnly === true);
     setExpandedGroups(new Set(Array.isArray(saved?.expanded) ? saved.expanded : []));
-    setPendingScroll(viewCategoryId ? (Number.isFinite(saved?.scroll) ? Math.max(0, saved!.scroll!) : 0) : gridScrollYRef.current);
-  }, [viewCategoryId]);
+    setPendingScroll(
+      viewCategoryId || searchParam || storedSearch
+        ? Number.isFinite(saved?.scroll) ? Math.max(0, saved!.scroll!) : 0
+        : gridScrollYRef.current
+    );
+  }, [viewCategoryId, searchParam]);
 
   useLayoutEffect(() => {
     if (loading || pendingScroll === null) return;
@@ -171,6 +193,11 @@ function ProductsPageContent() {
         if (viewCategoryId) {
           try {
             sessionStorage.removeItem(returnKey(viewCategoryId));
+            sessionStorage.removeItem("pos:products:edit-origin");
+          } catch { /* Optional state. */ }
+        } else if (restoredSearchRef.current) {
+          try {
+            sessionStorage.removeItem(returnKey(SEARCH_VIEW));
             sessionStorage.removeItem("pos:products:edit-origin");
           } catch { /* Optional state. */ }
         }
@@ -194,6 +221,23 @@ function ProductsPageContent() {
 
   function editHref(productId: string) {
     return `/products/${productId}/edit${viewCategoryId ? `?category=${encodeURIComponent(viewCategoryId)}` : ""}`;
+  }
+
+  // من نتائج البحث: بنحفظ الكلمة والمكان، والـURL بيمشي مع شاشة التعديل
+  // عشان الحفظ أو الرجوع يرجعوا لنفس النتائج.
+  function saveSearchPosition(productId: string) {
+    try {
+      sessionStorage.setItem(
+        returnKey(SEARCH_VIEW),
+        JSON.stringify({ scroll: window.scrollY, search, lowStockOnly, expanded: [] })
+      );
+      sessionStorage.setItem("pos:products:edit-origin", JSON.stringify({ productId, category: SEARCH_VIEW }));
+    } catch { /* The URL still carries the query. */ }
+  }
+
+  function searchEditHref(productId: string) {
+    const q = search.trim();
+    return `/products/${productId}/edit?from=search${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   }
 
   async function load() {
@@ -359,7 +403,8 @@ function ProductsPageContent() {
           {topSearchHits.map((p) => (
             <Link
               key={p.id}
-              href={editHref(p.id)}
+              href={searchEditHref(p.id)}
+              onClick={() => saveSearchPosition(p.id)}
               className="flex items-start gap-3 rounded-2xl bg-white p-3 shadow-sm active:bg-gray-50 dark:bg-gray-900 dark:active:bg-gray-800"
             >
               {p.image_url ? (
@@ -443,7 +488,10 @@ function ProductsPageContent() {
             {search !== "" && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => {
+                  setSearch("");
+                  if (searchParam) router.replace("/products", { scroll: false });
+                }}
                 aria-label="مسح البحث"
                 className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 active:bg-gray-100 dark:active:bg-gray-800"
               >

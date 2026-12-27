@@ -14,9 +14,19 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const [checked, setChecked] = useState(false);
   const [authed, setAuthed] = useState(false);
   const { hasAccess } = useRole();
+  // صفحات المعاينة (تطوير بس) مش محتاجة تسجيل دخول.
+  const isDemo = pathname.startsWith("/demo");
 
   useEffect(() => {
     let mounted = true;
+
+    if (isDemo) {
+      setAuthed(true);
+      setChecked(true);
+      return () => {
+        mounted = false;
+      };
+    }
 
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return;
@@ -32,7 +42,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       mounted = false;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [isDemo]);
 
   // كل تغيير في المسار = خطوة تنقّل جوه التطبيق (بيستخدمها زر الرجوع)
   useEffect(() => {
@@ -40,7 +50,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   useEffect(() => {
-    if (!checked) return;
+    if (!checked || isDemo) return;
     if (!authed && pathname !== "/login" && pathname !== "/reset-password") {
       // نتذكر الصفحة اللي كان عايزها عشان نرجّعه لها بعد الدخول
       rememberPostLogin(pathname + window.location.search);
@@ -49,7 +59,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     if (authed && pathname === "/login") {
       router.replace(takePostLogin() ?? "/");
     }
-  }, [checked, authed, pathname, router]);
+  }, [checked, authed, pathname, router, isDemo]);
 
   if (pathname === "/login" || pathname === "/reset-password") return <>{children}</>;
 

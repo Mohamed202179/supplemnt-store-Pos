@@ -21,6 +21,8 @@ export type BundlePart = {
   name: string;
   qty: number;
   price: number;
+  /** خصم المنتج جوه الباكدج بالجنيه (على السطر كله، زي شاشة البيع) */
+  discount: number;
 };
 
 export type Bundle = {
@@ -82,6 +84,7 @@ function normalizePart(raw: any): BundlePart {
     name: String(raw?.name ?? ""),
     qty: num(raw?.qty) || 1,
     price: num(raw?.price),
+    discount: num(raw?.discount),
   };
 }
 
@@ -157,7 +160,7 @@ export const bundles = {
     image_url: string;
     price: number;
     is_active: boolean;
-    items: { product_id: string; qty: number }[];
+    items: { product_id: string; qty: number; discount?: number }[];
   }): Promise<SaveResult> {
     const base = {
       p_id: b.id || null,
@@ -166,7 +169,11 @@ export const bundles = {
       p_image_url: b.image_url || "",
       p_price: num(b.price),
       p_is_active: b.is_active,
-      p_items: b.items.map((i) => ({ product_id: i.product_id, qty: num(i.qty) })),
+      p_items: b.items.map((i) => ({
+        product_id: i.product_id,
+        qty: num(i.qty),
+        discount: Math.max(0, num(i.discount)),
+      })),
     };
 
     try {

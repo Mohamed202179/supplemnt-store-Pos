@@ -74,6 +74,8 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
   const [err, setErr] = useState("");
   const [okMsg, setOkMsg] = useState("");
   const [needsSql, setNeedsSql] = useState(false);
+  const [priceText, setPriceText] = useState("");
+  const [extraText, setExtraText] = useState("");
   const [q, setQ] = useState("");
   const [pickId, setPickId] = useState("");
   const [pickQty, setPickQty] = useState("1");
@@ -86,9 +88,12 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
         (s, i) => s + clamp(Number(i.discount) || 0, 0, round2(i.price * i.qty)),
         0
       );
+      const extra = Math.max(0, round2(gross - itemsDisc - b.price));
       setBundle(b);
       setImages(demo.images);
       setPicker(demo.picker);
+      setPriceText(String(b.price));
+      setExtraText(extra > 0 ? String(extra) : "");
       setLoading(false);
       return;
     }
@@ -114,7 +119,10 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
             (s, i) => s + clamp(Number(i.discount) || 0, 0, round2(i.price * i.qty)),
             0
           );
+          const extra = Math.max(0, round2(gross - itemsDisc - b.price));
           setBundle(b);
+          setPriceText(b.price ? String(b.price) : "");
+          setExtraText(extra > 0 ? String(extra) : "");
         }
       } catch (e) {
         if (!mounted) return;
@@ -156,11 +164,11 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
   const lineNet = (i: { price: number; qty: number; discount?: number }) =>
     round2(lineGross(i.price, i.qty) - lineDisc(i));
 
-  // سعر الباكدج = قيمة المنتجات − خصم كل منتج. مفيش خصم تاني على الباكدج.
   const itemsDiscount = round2(items.reduce((s, i) => s + lineDisc(i), 0));
-  const totalDiscount = itemsDiscount;
-  const price = Math.max(0, round2(gross - itemsDiscount));
-  const savingPct = gross > 0 ? Math.round((itemsDiscount / gross) * 100) : 0;
+  const extraDiscount = clamp(toNum(extraText), 0, Math.max(0, round2(gross - itemsDiscount)));
+  const totalDiscount = round2(itemsDiscount + extraDiscount);
+  const price = Math.max(0, round2(gross - totalDiscount));
+  const savingPct = gross > 0 ? Math.round((totalDiscount / gross) * 100) : 0;
 
   const options = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -168,15 +176,47 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
     return list.slice(0, 200);
   }, [picker, q]);
 
-  // أي تغيير في المنتجات أو في خصم أي منتج بيعيد حساب سعر الباكدج على طول.
+  // أي تغيير في المنتجات بيحرّك «قيمة المنتجات»، والسعر بيتحسب تاني على
+  // الأساس الجديد مع نفس الخصم الإضافي المكتوب.
   function applyItems(nextItems: Bundle["items"]) {
     if (!bundle) return;
     const nextGross = round2(nextItems.reduce((s, i) => s + i.price * i.qty, 0));
     const nextItemsDisc = round2(
       nextItems.reduce((s, i) => s + clamp(Number(i.discount) || 0, 0, lineGross(i.price, i.qty)), 0)
     );
-    const nextPrice = Math.max(0, round2(nextGross - nextItemsDisc));
+    const extra = clamp(toNum(extraText), 0, Math.max(0, round2(nextGross - nextItemsDisc)));
+    const nextPrice = Math.max(0, round2(nextGross - nextItemsDisc - extra));
+    setPriceText(nextPrice ? String(nextPrice) : "");
     setBundle({ ...bundle, items: nextItems, price: nextPrice });
+    setOkMsg("");
+  }
+
+  function setPrice(value: string) {
+    const max = Math.max(0, round2(gross - itemsDiscount));
+    const nextPrice = Math.min(toNum(value), max);
+    setPriceText(nextPrice ? String(nextPrice) : "");
+    const extra = Math.max(0, round2(max - nextPrice));
+    setExtraText(extra ? String(extra) : "");
+    setBundle((b) => (b ? { ...b, price: nextPrice } : b));
+    setOkMsg("");
+  }
+
+  function setExtra(value: string) {
+    setExtraText(value);
+    const extra = clamp(toNum(value), 0, Math.max(0, round2(gross - itemsDiscount)));
+    const nextPrice = Math.max(0, round2(gross - itemsDiscount - extra));
+    setPriceText(nextPrice ? String(nextPrice) : "");
+    setBundle((b) => (b ? { ...b, price: nextPrice } : b));
+    setOkMsg("");
+  }
+
+  function discountPercent(pct: number) {
+    const base = Math.max(0, round2(gross - itemsDiscount));
+    const extra = round2((base * pct) / 100);
+    setExtraText(extra ? String(extra) : "");
+    const nextPrice = Math.max(0, round2(base - extra));
+    setPriceText(nextPrice ? String(nextPrice) : "");
+    setBundle((b) => (b ? { ...b, price: nextPrice } : b));
     setOkMsg("");
   }
 
@@ -342,7 +382,6 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
       <PageHeader
         showBack
         fallbackHref={"/bundles"}
-        wrapTitle
         title={isNew ? "باكدج جديد" : bundleTitle(bundle)}
         action={
           <button
@@ -434,8 +473,8 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
                 key={item.product_id}
                 className="space-y-2 rounded-xl bg-gray-50 p-2 dark:bg-gray-800"
               >
-                <div className="flex items-start gap-2">
-                  <p className="min-w-0 flex-1 break-words text-sm font-bold leading-5 text-gray-800 dark:text-gray-100">
+                <div className="flex items-center gap-2">
+                  <p className="min-w-0 flex-1 truncate text-sm font-bold text-gray-800 dark:text-gray-100">
                     {item.name}
                   </p>
                   <div className="flex shrink-0 items-center gap-1">
@@ -476,7 +515,7 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
                   </p>
                   <div className="text-end">
                     {disc > 0 && (
-                      <div className="mb-0.5 text-xs leading-4 text-gray-400 dark:text-gray-500">
+                      <div className="mb-0.5 text-[11px] leading-4 text-gray-400 dark:text-gray-500">
                         قبل الخصم {formatEGP(grossLine)}
                       </div>
                     )}
@@ -574,20 +613,61 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
               </b>
             </div>
             <div className="flex items-center justify-between border-t border-gray-200 pt-1.5 dark:border-gray-700">
-              <span className="text-sm font-bold text-gray-800 dark:text-gray-100">سعر الباكدج</span>
-              <b className="text-base text-brand-700 dark:text-brand-300">{formatEGP(price)}</b>
+              <span>إجمالي الخصم</span>
+              <b className={totalDiscount > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-gray-800 dark:text-gray-100"}>
+                {formatEGP(totalDiscount)}
+              </b>
             </div>
           </div>
 
-          <p className="text-[11px] leading-5 text-gray-500 dark:text-gray-400">
-            السعر بيتحسب لوحده: قيمة المنتجات ناقص خصم كل منتج. عايز الباكدج أرخص؟ زوّد خصم المنتجات فوق.
-          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="text-xs font-bold text-gray-600 dark:text-gray-300">سعر الباكدج</span>
+              <input
+                value={priceText}
+                dir="ltr"
+                inputMode="decimal"
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="0"
+                className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-bold text-gray-600 dark:text-gray-300">خصم إضافي على الباكدج</span>
+              <input
+                value={extraText}
+                dir="ltr"
+                inputMode="decimal"
+                onChange={(e) => setExtra(e.target.value)}
+                placeholder="0"
+                className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[5, 10, 15, 20].map((pct) => (
+              <button
+                key={pct}
+                type="button"
+                onClick={() => discountPercent(pct)}
+                className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-bold text-gray-700 dark:bg-gray-800 dark:text-gray-200"
+              >
+                خصم <span dir="ltr">{pct}%</span>
+              </button>
+            ))}
+          </div>
 
           <div className="space-y-0.5 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
             <div>
+              الباكدج بـ <b className="text-gray-900 dark:text-gray-100">{formatEGP(price)}</b> بدل{" "}
+              <b className="text-gray-900 dark:text-gray-100">{formatEGP(gross)}</b>
+            </div>
+            <div>
               العميل بيوفر{" "}
-              <b className={itemsDiscount > 0 ? "text-green-700 dark:text-green-400" : "text-red-600"}>
-                {formatEGP(itemsDiscount)}
+              <b className={totalDiscount > 0 ? "text-green-700 dark:text-green-400" : "text-red-600"}>
+                {formatEGP(totalDiscount)}
                 {savingPct > 0 ? (
                   <>
                     {" "}
@@ -598,9 +678,9 @@ export default function BundleEditor({ id, demo }: { id: string; demo?: BundleEd
                 )}
               </b>
             </div>
-            {gross > 0 && itemsDiscount <= 0 && (
+            {gross > 0 && totalDiscount <= 0 && (
               <span className="block text-[11px] text-red-600">
-                مفيش خصم على أي منتج — الباكدج بسعر المنتجات، ومش هيبان عليه توفير على الموقع.
+                السعر مش أقل من مجموع المنتجات — مفيش توفير يظهر على الموقع.
               </span>
             )}
           </div>

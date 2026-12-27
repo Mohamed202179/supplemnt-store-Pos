@@ -10,7 +10,6 @@ export default function PageHeader({
   showBack,
   onBack,
   fallbackHref,
-  wrapTitle,
 }: {
   title: string;
   action?: React.ReactNode;
@@ -19,8 +18,6 @@ export default function PageHeader({
   // الصفحة الأب: بتُستخدم لما ميكونش فيه تاريخ تنقّل جوه التطبيق
   // (لينك مباشر / ريفريش / تاب جديد) بدل ما الرجوع يطلّع بره التطبيق.
   fallbackHref?: string;
-  // اسم طويل: سطرين بدل ما يتقطع من النص (الافتراضي سطر واحد).
-  wrapTitle?: boolean;
 }) {
   const router = useRouter();
 
@@ -36,13 +33,7 @@ export default function PageHeader({
             <ChevronRight className="h-5 w-5" />
           </button>
         )}
-        <h1
-          className={`text-lg font-bold text-gray-900 dark:text-gray-100 ${
-            wrapTitle ? "leading-tight break-words" : "truncate"
-          }`}
-        >
-          {title}
-        </h1>
+        <h1 className="truncate text-lg font-bold text-gray-900 dark:text-gray-100">{title}</h1>
       </div>
       {action}
     </div>

@@ -25,12 +25,12 @@ export const DEMO_PICKER: PickerProduct[] = [
 
 export const DEMO_BUNDLE: Bundle = {
   id: "demo-bundle",
-  name_ar: "باكدج التأسيس",
+  name_ar: "باكدج التأسيس — واي وأيزوليت وبري ورك أوت وكرياتين",
   name_en: "Foundation bundle",
   description_ar: "واي + أيزوليت + بري ورك أوت + كرياتين — أول شهر كامل.",
   description_en: "",
   image_url: "",
-  price: 8000,
+  price: 8100,
   is_active: true,
   parts_value: 8800,
   items: [

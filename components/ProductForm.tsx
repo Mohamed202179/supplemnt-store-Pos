@@ -10,6 +10,7 @@ import { isMissingFn } from "@/lib/supabaseErrors";
 import ImageGallery, { type GalleryImage } from "@/components/ImageGallery";
 import VariantFactsEditor from "@/components/VariantFactsEditor";
 import ProductContentSection from "@/components/ProductContentSection";
+import BrandPicker from "@/components/BrandPicker";
 import { Category, Product, ProductGroup } from "@/lib/types";
 import { Camera } from "lucide-react";
 
@@ -492,13 +493,10 @@ export default function ProductForm({ initial, presetGroupId, onSaved, afterSave
 
       <div className="grid grid-cols-2 gap-3">
         {!isQuickVariant && (
-          <Field label="الماركة">
-            <input
-              value={form.brand}
-              onChange={(e) => update("brand", e.target.value)}
-              className="input"
-            />
-          </Field>
+          <div className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-400">الماركة</span>
+            <BrandPicker value={form.brand} onChange={(v) => update("brand", v)} />
+          </div>
         )}
 
         <Field label="النكهة">

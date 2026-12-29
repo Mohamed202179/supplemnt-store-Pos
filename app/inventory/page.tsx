@@ -216,15 +216,21 @@ export default function InventoryPage() {
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
   }, [products]);
 
+  // قيمة المخزون زي ما بتظهر على الكارت: الكمية × سعر الشراء.
+  function stockValue(p: Product): number {
+    return Number(p.current_stock) * Number(p.purchase_price);
+  }
+
   const standaloneProducts = useMemo(
     () =>
-      products.filter(
-        (p) =>
-          !p.group_id &&
-          (!search || p.name.toLowerCase().includes(search.toLowerCase())) &&
-          matchesStatusFilter(p) &&
-          matchesCategory(p)
-      ),
+      products
+        .filter(
+          (p) =>
+            !p.group_id &&
+            (!search || p.name.toLowerCase().includes(search.toLowerCase())) &&
+            matchesStatusFilter(p) &&
+            matchesCategory(p)
+        ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [products, search, statusFilter, category]
   );
@@ -244,6 +250,31 @@ export default function InventoryPage() {
       .filter((entry) => entry.variants.length > 0 && entry.matches);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups, products, search, statusFilter, category]);
+
+  // كل الصفوف في لستة واحدة بترتيب قيمة المخزون (الرقم اللي على الكارت) من الأعلى للأقل.
+  // المجموعة قيمتها = مجموع قيم نسخها، وهو نفس الرقم اللي بيتعرض على كارت المجموعة.
+  type Row =
+    | { kind: "group"; key: string; value: number; group: ProductGroup; variants: Product[] }
+    | { kind: "product"; key: string; value: number; product: Product };
+
+  const rows = useMemo<Row[]>(() => {
+    const list: Row[] = [
+      ...visibleGroups.map(({ group, variants }) => ({
+        kind: "group" as const,
+        key: "g:" + group.id,
+        value: variants.reduce((sum, v) => sum + stockValue(v), 0),
+        group,
+        variants,
+      })),
+      ...standaloneProducts.map((p) => ({
+        kind: "product" as const,
+        key: "p:" + p.id,
+        value: stockValue(p),
+        product: p,
+      })),
+    ];
+    return list.sort((a, b) => b.value - a.value);
+  }, [visibleGroups, standaloneProducts]);
 
   const isEmpty = standaloneProducts.length === 0 && visibleGroups.length === 0;
 
@@ -473,7 +504,9 @@ export default function InventoryPage() {
           </div>
         ) : (
           <div className="space-y-2 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
-            {visibleGroups.map(({ group, variants }) => {
+            {rows.map((row) => {
+              if (row.kind === "group") {
+              const { group, variants } = row;
               const expanded = expandedGroups.has(group.id);
               const totalStock = variants.reduce((sum, v) => sum + v.current_stock, 0);
               const groupValue = variants.reduce((sum, v) => sum + v.current_stock * v.purchase_price, 0);
@@ -565,9 +598,9 @@ export default function InventoryPage() {
                   )}
                 </div>
               );
-            })}
+              }
 
-            {standaloneProducts.map((p) => {
+              const p = row.product;
               const pill = statusPill(statusOf(p));
               const value = p.current_stock * p.purchase_price;
               return (
